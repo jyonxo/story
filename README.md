@@ -33,7 +33,7 @@ Only `/api/*` runs the Worker; the site itself is served from Cloudflare's CDN (
 
 ## Keeping AI cost tiny
 
-* One call per story (~1.5k output tokens). Gemini 2.5 Flash is roughly a fraction of a cent per story; Flash‑Lite (`GEMINI_MODEL`) is cheaper still, and Google's free tier covers light use.
+* One call per story (~1.5k output tokens). `gemini-3.5-flash-lite` (default, set by `GEMINI_MODEL`) costs a fraction of a cent per story; `gemini-3.5-flash` is richer but pricier. Google retired the 2.5 models for new accounts.
 * Identical requests are served from KV (free). "Another version" bumps a `variant` number so it is a new generation.
 * Soft per-visitor hourly limit (`HOURLY_LIMIT`), input length caps, `max output` cap. Add a Cloudflare rate-limiting rule on `/api/story` for hard protection.
 * Illustrations are procedural SVG chosen by name, not generated images; music is synthesised in the browser.

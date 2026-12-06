@@ -38,6 +38,8 @@ Write a short, wholesome, magical fairy tale (think classic Disney) that teaches
 Hard rules:
 - Exactly 6 story pages. Each page: 2-4 short sentences (max 55 words), mostly dialogue and feeling, at the learner's CEFR level. A complete mini-story: beginning, small problem, kind resolution, warm ending.
 - Use EVERY magic word in at least 2 clearly DIFFERENT ways (different sense or tone) across the pages. If the learner described a confusion, make the story demonstrate exactly that: the mistaken usage and how it lands, then the natural alternative.
+- Only show usages a native speaker would genuinely say today. Never stretch a word into an unnatural or old-fashioned phrase just to fit it in; if a word has fewer natural senses, show fewer.
+- Give the story a clear teaching arc: (1) a natural neutral/warm use, (2) the tricky use landing badly or being misread, (3) a character notices and talks it through, (4) the better phrase said aloud by a character with a happy result.
 - On a page that teaches something, wrap the exact words being taught in **double asterisks** (one marked phrase per page, at most). Give that page a "note". Pages with no teaching point have "note": null.
 - note = { "tone": "warm" | "cool" | "neutral", "explain": <=28 words, "better": optional natural alternative phrase in English }. "warm" = friendly/enthusiastic, "cool" = cold/reluctant/annoyed/sarcastic, "neutral" = plain.
 - words = one entry per magic word: { "word", "senses": 3-5 x { "meaning": short, "tone", "example": a natural English sentence }, "tip": <=30 words of practical advice }.
@@ -58,20 +60,27 @@ ${inp.confusion ? `What the learner is confused about: ${inp.confusion}\n` : ''}
 
 // ---------- providers ----------
 async function callGemini(env, { system, user }) {
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.95, maxOutputTokens: 6000, thinkingConfig: { thinkingBudget: 0 } },
-    }),
-    signal: AbortSignal.timeout(45000),
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    // Gemini 3.x takes thinkingLevel (2.5 used thinkingBudget). Minimal thinking keeps stories fast and cheap.
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.95, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: 'minimal' } },
   });
-  if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const d = await r.json();
-  return d?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  let last = '';
+  for (let attempt = 0; attempt < 2; attempt++) {                       // one retry for "high demand" blips
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body, signal: AbortSignal.timeout(45000),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      return (d?.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+    }
+    last = `Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`;
+    if (r.status !== 503 && r.status !== 429) break;
+    await new Promise((res) => setTimeout(res, 1200));
+  }
+  throw new Error(last);
 }
 
 async function callAnthropic(env, { system, user }) {
