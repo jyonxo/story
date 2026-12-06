@@ -82,7 +82,7 @@ function renderWords() {
     c.querySelector('button').onclick = () => { form.words.splice(i, 1); renderWords(); };
     return c;
   }));
-  $('#wordinput').placeholder = form.words.length ? (form.words.length < 3 ? 'add another…' : '') : 'e.g. fine';
+  $('#wordinput').placeholder = form.words.length ? (form.words.length < 3 ? 'add another…' : '') : 'e.g. interesting';
   $('#wordinput').disabled = form.words.length >= 3;
 }
 function addWord() {
@@ -114,7 +114,7 @@ const showErr = (m) => { const e = $('#err'); e.textContent = m; e.classList.tog
 $('#form').addEventListener('submit', async (e) => {
   e.preventDefault(); addWord(); showErr('');
   if (!form.chars.length) return showErr('Choose at least one character to star in your story.');
-  if (!form.words.length) return showErr('Add at least one magic word, like “fine”.');
+  if (!form.words.length) return showErr('Add at least one magic word, like “interesting”.');
   form.confusion = $('#confusion').value.trim();
   const theme = $('#theme-custom').value.trim() || form.theme;
   prefs.form = { ...form, words: [] }; savePrefs();

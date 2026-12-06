@@ -17,7 +17,7 @@ npm install
 cp .dev.vars.example .dev.vars   # put your key in .dev.vars
 npm run dev                       # http://localhost:8787
 ```
-Without a key the app still works: the bundled sample story (about the word *fine*) is free and offline-friendly.
+Without a key the app still works: the bundled sample story (about the word *interesting*) is free and offline-friendly.
 Stories you make are saved to the on-device bookshelf (localStorage) so re-reading never costs anything.
 
 ## Deploy to Cloudflare
