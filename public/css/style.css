@@ -95,11 +95,12 @@ textarea { resize: vertical; }
 .book[data-mode=spread]::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: linear-gradient(90deg, #0004, #fff3, #0004); z-index: 600; pointer-events: none; }
 /* page curl: nested strips that bend, with the page's own text on both sides */
 .curl { position: absolute; top: 0; z-index: 500; pointer-events: none; transform-origin: 0 50%; transform-style: preserve-3d; }
-.strip { position: absolute; top: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; }
+.strip { position: absolute; top: 0; left: 0; height: 100%; transform-origin: 0 50%; will-change: transform; }
 .curl .face { border-radius: 0 !important; }
 .curl .page, .curl .page * { animation: none !important; }
 .curl .face.front .page::before, .curl .face.back .page::before { display: block; }
-.curl .cl { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.curl .cl { position: absolute; inset: 0; z-index: 30; pointer-events: none; background: #180a2c; opacity: 0; }
+.curl .cs { position: absolute; inset: 0; z-index: 31; pointer-events: none; background: #fff8e6; opacity: 0; }
 .cast { position: absolute; top: 0; z-index: 450; pointer-events: none; background: linear-gradient(90deg, rgba(18, 6, 38, .55), rgba(18, 6, 38, .18) 45%, transparent); border-radius: 0 40% 40% 0 / 0 6% 6% 0; }
 .cast.lt { background: linear-gradient(270deg, rgba(18, 6, 38, .55), rgba(18, 6, 38, .18) 45%, transparent); border-radius: 40% 0 0 40% / 6% 0 0 6%; }
 .stack { position: absolute; top: 3px; bottom: -3px; z-index: 0; pointer-events: none; transition: width .35s; background: repeating-linear-gradient(90deg, #fcf3d8 0 1px, #cdb78a 1px 2px); box-shadow: 0 8px 14px rgba(0, 0, 0, .35); }

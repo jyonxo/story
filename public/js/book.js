@@ -120,7 +120,7 @@ export class Book {
   }
   startCurl(j, dir, p0) {
     const t0 = performance.now(), l = this.leaves[j], pw = this.pw, H = this.H;
-    const N = clamp(Math.round(pw / 28), 9, this.nMax || 18), w = pw / N, spineX = this.spread ? pw : 0;
+    const N = clamp(Math.round(pw / (this.spread ? 30 : 38)), 8, this.nMax || 16), w = pw / N, spineX = this.spread ? pw : 0;
     const frontPage = l.front.querySelector(':scope > .page'), backPage = l.back.querySelector(':scope > .page');
     const clone = (src, left, ghost) => {
       const c = src.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
@@ -129,36 +129,36 @@ export class Book {
       return c;
     };
     const root = document.createElement('div'); root.className = 'curl'; Object.assign(root.style, { left: spineX + 'px', width: pw + 'px', height: H + 'px' });
-    const strips = [], fo = [], bo = []; let parent = root;
+    const strips = [], fo = [], bo = []; 
     for (let i = 0; i < N; i++) {
-      const s = document.createElement('div'); s.className = 'strip'; s.style.width = w + 'px'; s.style.left = (i ? w : 0) + 'px';
+      const s = document.createElement('div'); s.className = 'strip'; s.style.width = w + 'px';
       const sf = document.createElement('div'), sb = document.createElement('div'); sf.className = 'face front'; sb.className = 'face back';
       sf.style.right = sb.style.right = '-1px';
       sf.append(clone(frontPage, -i * w));
       const bl = -(pw - (i + 1) * w);
       sb.append(clone(backPage, bl));
       if (!this.spread) sb.append(clone(frontPage, bl, true));
-      const a = document.createElement('i'), b = document.createElement('i'); a.className = b.className = 'cl'; sf.append(a); sb.append(b);
-      s.append(sf, sb); parent.append(s); parent = s; strips.push(s); fo.push(a); bo.push(b);
+      const mk = (face) => { const d = document.createElement('i'), e = document.createElement('i'); d.className = 'cl'; e.className = 'cs'; face.append(d, e); return [d, e]; };
+      const a = mk(sf), b = mk(sb);
+      s.append(sf, sb); root.append(s); strips.push(s); fo.push(a); bo.push(b);
     }
     const cast = document.createElement('i'); cast.className = 'cast'; cast.style.height = H + 'px';
     this.el.append(cast, root);
     const cv = { j, dir, N, w, strips, fo, bo, root, cast, spineX, p: p0, tilt: 0 };
     this.cv = cv; l.busy = 1; this.updateVis(); this.setCurl(cv, p0);
-    const ms = performance.now() - t0; if (ms > 300 && (this.nMax || 18) > 9) this.nMax = 9;
+    const ms = performance.now() - t0; if (ms > 300 && (this.nMax || 16) > 8) this.nMax = 8;
     return cv;
   }
   setCurl(cv, p, tilt = 0) {
-    cv.p = p; const s = Math.sin(Math.PI * p); let prev = 0, x = 0;
+    cv.p = p; const s = Math.sin(Math.PI * p); let x = 0, z = 0;
     for (let i = 0; i < cv.N; i++) {
       const phi = this.phi(cv, i, p), r = (phi * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
-      cv.strips[i].style.transform = `rotateY(${(phi - prev).toFixed(2)}deg)`;
-      // a light from the upper left: front faces catch it by cos, back faces by the mirrored normal
-      const frontRel = (-0.5 * sn + 0.8 * c) / 0.8, backRel = (0.5 * sn - 0.8 * c) / 0.8;
-      const rel = c >= 0 ? frontRel : backRel, el = c >= 0 ? cv.fo[i] : cv.bo[i];
-      el.style.background = rel < 1 ? `rgba(24,10,44,${clamp((1 - rel) * 0.55, 0, 0.5).toFixed(3)})` : `rgba(255,248,230,${clamp((rel - 1) * 1.1, 0, 0.45).toFixed(3)})`;
-      (c >= 0 ? cv.bo[i] : cv.fo[i]).style.background = 'none';
-      x += cv.w * c; prev = phi;
+      cv.strips[i].style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${phi.toFixed(2)}deg)`;
+      // a light from the upper left: front faces catch it by cos, back faces by the mirrored normal; only opacity changes per frame
+      const rel = c >= 0 ? (-0.5 * sn + 0.8 * c) / 0.8 : (0.5 * sn - 0.8 * c) / 0.8;
+      const on = c >= 0 ? cv.fo[i] : cv.bo[i];
+      on[0].style.opacity = rel < 1 ? clamp((1 - rel) * 0.5, 0, 0.45).toFixed(2) : '0'; on[1].style.opacity = rel > 1 ? clamp((rel - 1) * 0.8, 0, 0.3).toFixed(2) : '0';
+      x += cv.w * c; z -= cv.w * sn;
     }
     cv.root.style.transform = tilt ? `rotateX(${(tilt * s).toFixed(2)}deg)` : '';
     // shadow the sheet casts on the page underneath
@@ -248,23 +248,23 @@ export class Book {
       const spineClient = d.r.left + d.cv.spineX, s0 = Math.abs(d.x0 - spineClient);
       d.u0 = !this.spread && dir < 0 ? this.pw : clamp(s0, this.pw * 0.4, this.pw);
       const avail = dir > 0 ? d.x0 - 8 : innerWidth - d.x0 - 8;
-      d.T = clamp(avail, 140, 2 * d.u0); d.p = dir > 0 ? 0 : 1; d.lp = d.p; d.lt = performance.now();
+      d.T = clamp(this.spread ? avail : avail * 0.78, 140, 2 * d.u0); d.p = dir > 0 ? 0 : 1; d.lp = d.p; d.lt = performance.now();
       try { this.el.setPointerCapture(e.pointerId); } catch {}
     }
     const cv = d.cv; if (this.cv !== cv) return;
-    const q = clamp(Math.abs(dx) / d.T, 0, 1), target = d.dir > 0 ? d.u0 - q * 2 * d.u0 : -d.u0 + q * 2 * d.u0;
+    const q = clamp((d.dir > 0 ? -dx : dx) / d.T, 0, 1), target = d.dir > 0 ? d.u0 - q * 2 * d.u0 : -d.u0 + q * 2 * d.u0;
     let lo = 0, hi = 1;
     for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; if (this.posOf(cv, d.u0, m) > target) lo = m; else hi = m; }
     const p = (lo + hi) / 2, now = performance.now();
-    d.v = d.seen ? ((p - d.lp) / Math.max(8, now - d.lt)) * 1000 * 0.5 + d.v * 0.5 : 0; d.seen = true; d.lp = p; d.lt = now; d.p = p;
+    d.v = d.seen ? ((q - d.lq) / Math.max(8, now - d.lt)) * 1000 * 0.5 + d.v * 0.5 : 0; d.seen = true; d.lq = q; d.q = q; d.lt = now; d.p = p;
     this.setCurl(cv, p, clamp(dy / this.H, -0.5, 0.5) * 8);
     e.preventDefault();
   }
   async up(e) {
     const d = this.drag; if (!d || e.pointerId !== d.id) return; this.drag = null; if (!d.started) return; setTimeout(() => (this._swiped = false), 60);
     const cv = d.cv; if (this.cv !== cv) return;
-    const progress = d.dir > 0 ? cv.p : 1 - cv.p, speed = d.dir > 0 ? d.v : -d.v;
-    const commit = (speed > 0.7 && progress > 0.06) || progress > 0.42;
+    const progress = d.q || 0, speed = d.v;      // both measured along the finger's travel, not the sheet's angle
+    const commit = (speed > 1.5 && progress > 0.08) || progress > 0.45;
     const to = commit ? (d.dir > 0 ? 1 : 0) : (d.dir > 0 ? 0 : 1);
     if (commit) this.f += d.dir;
     await this.animateCurl(cv, to, 170 + 430 * Math.abs(to - cv.p), easeOut);
