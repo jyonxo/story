@@ -2,11 +2,11 @@
 // w = the word, g = one-line teaser shown to the learner, h = nuance note sent to the AI so the story demonstrates it precisely.
 export const TRICKY = [
   { cat: '❄️ Sounds cold (without meaning to)', items: [
-    { w: 'fine', g: '“Fine.” can sound unhappy or cold', h: 'A flat “Fine.” or “Fine, let’s do it.” means reluctant agreement and sounds cold/annoyed; “I’m fine” can hide real feelings; warm alternatives: “That sounds great!”. Other senses: lovely (a fine day), very thin (fine thread), a penalty (a parking fine).' },
     { w: 'whatever', g: '“Whatever.” can mean “I don’t care”', h: 'A flat “Whatever.” is dismissive/rude (“I don’t care”). But “whatever you like” or “do whatever you want” is generous and friendly. Show both, and the different tone of voice.' },
     { w: 'interesting', g: '“That’s… interesting” can mean “I don’t like it”', h: 'A slow “That’s… interesting” with no detail is a polite way to avoid a negative opinion; “How interesting! Tell me more” is genuine curiosity. Also contrast interesting vs interested.' },
     { w: 'nice', g: '“That’s nice.” can be very lukewarm', h: '“Nice” can be a bland, unenthusiastic compliment (“Oh, that’s nice.”) versus a warm “Nice!” or “That’s so nice of you”. Show enthusiastic alternatives (wonderful, lovely, I love it).' },
     { w: 'okay', g: '“It’s okay” usually means just average', h: '“It’s okay” / “OK.” can mean mediocre or lack of enthusiasm, versus asking permission (“Is it okay if…?”) or a happy “Okay!”. Show how tone changes it.' },
+    { w: 'fine', g: '“Fine.” can sound unhappy or cold', h: 'A flat “Fine.” or “Fine, let’s do it.” means reluctant agreement and sounds cold/annoyed; “I’m fine” can hide real feelings; warm alternatives: “That sounds great!”. Other senses: lovely (a fine day), very thin (fine thread), a penalty (a parking fine).' },
     { w: 'I guess', g: '“I guess so” sounds unsure or reluctant', h: '“I guess so” / “I guess” signals reluctance or doubt, not real agreement; show a more enthusiastic yes (“Absolutely!”, “I’d love to!”).' },
     { w: 'really', g: '“Really?” can show surprise… or doubt', h: '“Really?” can be real surprise (rising, bright) or doubt/disbelief (flat). Also “really good” vs “not really”, which is a soft no.' },
   ] },
