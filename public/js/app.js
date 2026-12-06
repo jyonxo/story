@@ -3,6 +3,7 @@ import { Music } from './audio.js';
 import { Book } from './book.js';
 import { scene } from './scenes.js';
 import { SAMPLE } from './sample.js';
+import { TRICKY, ALL_TRICKY, hintFor } from './tricky.js';
 import { generate, loadShelf, saveToShelf, removeFromShelf, esc, mark, plain, speak } from './story.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -84,7 +85,33 @@ function renderWords() {
   }));
   $('#wordinput').placeholder = form.words.length ? (form.words.length < 3 ? 'add another…' : '') : 'e.g. interesting';
   $('#wordinput').disabled = form.words.length >= 3;
+  renderTricky();
 }
+function renderTricky() {
+  const box = $('#tricky-list');
+  box.replaceChildren(...TRICKY.map((c) => {
+    const sec = el(`<div class="tcat"><h4>${c.cat}</h4><div class="tgrid"></div></div>`);
+    sec.querySelector('.tgrid').append(...c.items.map((it) => {
+      const on = form.words.some((w) => w.toLowerCase() === it.w.toLowerCase());
+      const b = el(`<button type="button" class="tcard${on ? ' on' : ''}" aria-pressed="${on}"><b>${esc(it.w)}</b><span>${esc(it.g)}</span></button>`);
+      b.onclick = () => toggleWord(it.w);
+      return b;
+    }));
+    return sec;
+  }));
+}
+function toggleWord(w) {
+  const i = form.words.findIndex((x) => x.toLowerCase() === w.toLowerCase());
+  if (i >= 0) form.words.splice(i, 1);
+  else if (form.words.length >= 3) return toast('Three magic words is the maximum ✨');
+  else { form.words.push(w); sfx.tap(); }
+  renderWords();
+}
+$('#surprise').onclick = () => {
+  const pool = ALL_TRICKY.filter((i) => !form.words.some((w) => w.toLowerCase() === i.w.toLowerCase()));
+  if (form.words.length >= 3 || !pool.length) return toast('Three magic words is the maximum ✨');
+  const it = pool[(Math.random() * pool.length) | 0]; toggleWord(it.w); toast(`✨ ${it.w}: ${it.g}`);
+};
 function addWord() {
   const inp = $('#wordinput'), w = inp.value.replace(/[,;]/g, ' ').trim();
   if (w && form.words.length < 3 && !form.words.some((x) => x.toLowerCase() === w.toLowerCase())) { form.words.push(w); sky.burst(inp.getBoundingClientRect().left + 20, inp.getBoundingClientRect().top, 10); sfx.tap(); }
@@ -118,7 +145,7 @@ $('#form').addEventListener('submit', async (e) => {
   form.confusion = $('#confusion').value.trim();
   const theme = $('#theme-custom').value.trim() || form.theme;
   prefs.form = { ...form, words: [] }; savePrefs();
-  await write({ characters: form.chars, theme, words: form.words, level: form.level, helpLang: form.helpLang, confusion: form.confusion, variant: 0 });
+  await write({ characters: form.chars, theme, words: form.words, hints: form.words.map(hintFor).filter(Boolean), level: form.level, helpLang: form.helpLang, confusion: form.confusion, variant: 0 });
 });
 $('#btn-sample').onclick = () => openStory(SAMPLE);
 $('#btn-shelf').onclick = () => { renderShelf(); show('shelf'); };

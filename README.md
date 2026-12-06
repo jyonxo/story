@@ -49,5 +49,6 @@ Only `/api/*` runs the Worker; the site itself is served from Cloudflare's CDN (
 | `public/js/stars.js` | twinkling sky |
 | `public/js/app.js` | screens, form, page builders |
 | `public/js/sample.js` | hand-written sample story |
+| `public/js/tricky.js` | curated list of 29 nuance-trap words (teaser for the learner + hidden nuance note for the AI). Add more by appending to the list |
 | `src/worker.js` | `/api/story`: prompt, Gemini/Anthropic calls, validation, cache |
 | `tests/worker.test.mjs` | `npm test` (mocked AI) |

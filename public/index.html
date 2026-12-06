@@ -58,7 +58,12 @@
       <fieldset>
         <legend><b>3</b> Magic words <small>(1 to 3 words or phrases)</small></legend>
         <div id="wordbox" class="wordbox"><span id="wordchips"></span><input id="wordinput" type="text" maxlength="40" placeholder="e.g. interesting" aria-label="Add a magic word"></div>
-        <small class="hint">Press Enter after each one. Words with several meanings make the best stories.</small>
+        <small class="hint">Type your own and press Enter, or pick from the tricky words below.</small>
+        <details id="tricky" class="tricky">
+          <summary>✨ Tricky words that are easy to misunderstand</summary>
+          <div id="tricky-list"></div>
+          <button type="button" id="surprise" class="btn-link">🎲 Surprise me with one</button>
+        </details>
       </fieldset>
 
       <fieldset>

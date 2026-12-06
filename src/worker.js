@@ -27,6 +27,7 @@ export function parseInput(body) {
     level: LEVELS[body.level] ? body.level : 'A2',
     helpLang: clean(body.helpLang, 24) || 'English',
     confusion: clean(body.confusion, 280),
+    hints: (Array.isArray(body.hints) ? body.hints : []).slice(0, 3).map((h) => ({ word: clean(h?.word, 40), hint: clean(h?.hint, 400) })).filter((h) => h.word && h.hint),
     variant: Math.max(0, Math.min(99, parseInt(body.variant, 10) || 0)),
   };
 }
@@ -54,7 +55,7 @@ Return ONLY a JSON object: {"title","cast","pages":[{"text","scene","time","mood
 Setting: ${inp.theme}
 Magic words: ${inp.words.map((w) => `"${w}"`).join(', ')}
 Learner level: ${LEVELS[inp.level]}
-${inp.confusion ? `What the learner is confused about: ${inp.confusion}\n` : ''}Variation seed: ${inp.variant}`;
+${inp.hints.length ? `Teacher's nuance notes (demonstrate these precisely, in your own story words):\n${inp.hints.map((h) => `- "${h.word}": ${h.hint}`).join('\n')}\n` : ''}${inp.confusion ? `What the learner is confused about: ${inp.confusion}\n` : ''}Variation seed: ${inp.variant}`;
   return { system, user };
 }
 

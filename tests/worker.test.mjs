@@ -26,6 +26,9 @@ const p = parseInput({ ...input, level: 'Z9', words: ['a', 'b', 'c', 'd'], chara
 assert.equal(p.level, 'A2'); assert.equal(p.words.length, 3); assert.equal(p.characters.length, 3);
 assert.ok(!/[{}]/.test(parseInput(input).confusion));
 assert.match(buildPrompt(parseInput(input)).system, /Spanish/);
+const hp = parseInput({ ...input, hints: [{ word: 'fine', hint: 'cold <b>when flat' }, { word: '', hint: 'x' }, { word: 'a', hint: 'b' }, 7, null] });
+assert.equal(hp.hints.length, 2); assert.ok(!hp.hints[0].hint.includes('<'));
+assert.match(buildPrompt(hp).user, /nuance notes[\s\S]*"fine": cold/);
 
 // normalisation
 const n = normalizeStory(goodModel, parseInput(input));
