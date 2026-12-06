@@ -1,0 +1,244 @@
+import { Sky } from './stars.js';
+import { Music } from './audio.js';
+import { Book } from './book.js';
+import { scene } from './scenes.js';
+import { SAMPLE } from './sample.js';
+import { generate, loadShelf, saveToShelf, removeFromShelf, esc, mark, plain, speak } from './story.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+const CHARS = [
+  ['princess', '👸', 'Princess'], ['prince', '🤴', 'Prince'], ['fairy', '🧚', 'Fairy'], ['wizard', '🧙', 'Wizard'],
+  ['mermaid', '🧜', 'Mermaid'], ['elf', '🧝', 'Elf'], ['dragon', '🐉', 'Dragon'], ['unicorn', '🦄', 'Unicorn'],
+  ['fox', '🦊', 'Fox'], ['owl', '🦉', 'Owl'], ['cat', '🐱', 'Cat'], ['bunny', '🐰', 'Bunny'], ['bear', '🐻', 'Bear'], ['robot', '🤖', 'Robot'],
+];
+const emojiOf = (kind) => (CHARS.find((c) => c[0] === kind) || [0, '✨'])[1];
+const THEMES = ['an enchanted forest', 'a moon castle', 'under the sea', 'a kingdom in the clouds', 'a dragon mountain', 'a crystal cave', 'a magic garden', 'a cozy village'];
+const LEVELS = [['A1', 'Beginner'], ['A2', 'Elementary'], ['B1', 'Intermediate'], ['B2', 'Upper-int.']];
+const LANGS = [['English', 'English (no translation)'], ['Spanish', 'Español'], ['Portuguese', 'Português'], ['French', 'Français'], ['German', 'Deutsch'], ['Italian', 'Italiano'], ['Russian', 'Русский'], ['Ukrainian', 'Українська'], ['Polish', 'Polski'], ['Turkish', 'Türkçe'], ['Arabic', 'العربية'], ['Hindi', 'हिन्दी'], ['Chinese', '中文'], ['Japanese', '日本語'], ['Korean', '한국어'], ['Vietnamese', 'Tiếng Việt'], ['Thai', 'ภาษาไทย'], ['Indonesian', 'Bahasa Indonesia'], ['Filipino', 'Filipino']];
+const LOAD_MSGS = ['The storyteller is waking up…', 'Sprinkling a little stardust…', 'Choosing the perfect words…', 'Asking the moon for ideas…', 'Dipping the quill in silver ink…', 'Painting the pictures…', 'Almost ready, turn the page soon…'];
+const TONE_ICON = { warm: '☀️', cool: '❄️', neutral: '💬' };
+const TONE_LABEL = { warm: 'Warm & friendly', cool: 'Cold or reluctant', neutral: 'Neutral' };
+
+const sky = new Sky($('#sky'));
+const music = new Music();
+const prefs = (() => { try { return JSON.parse(localStorage.getItem('ouw.prefs')) || {}; } catch { return {}; } })();
+const savePrefs = () => { try { localStorage.setItem('ouw.prefs', JSON.stringify(prefs)); } catch {} };
+const sfx = { turn: () => music.swish(), tap: () => music.tap() };
+
+// ---------------- screens ----------------
+const screens = ['cover', 'setup', 'shelf', 'loading', 'reader'];
+let book = null, current = null, cur = 'cover';
+function show(name) {
+  cur = name;
+  for (const s of screens) $('#' + s).classList.toggle('hidden', s !== name);
+  $('#topbtns').classList.toggle('hidden', name === 'cover');
+  $('#' + name).classList.add('enter'); setTimeout(() => $('#' + name).classList.remove('enter'), 700);
+  if (name !== 'reader' && book) { book.destroy(); book = null; speechSynthesis?.cancel?.(); }
+  if (name === 'setup' || name === 'shelf') $('#' + name + ' .parchment').scrollTop = 0;
+}
+
+// ---------------- cover ----------------
+$('#closed-book').addEventListener('click', async (e) => {
+  const b = $('#closed-book'); if (b.classList.contains('opening')) return;
+  b.classList.add('opening');
+  const r = b.getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top + r.height / 2, 60);
+  await music.start(); music.magic();
+  setTimeout(() => show('setup'), 1500);
+});
+
+// ---------------- setup form ----------------
+const form = { chars: [], theme: THEMES[1], words: [], level: 'A2', helpLang: 'English', ...prefs.form };
+form.chars = (form.chars || []).filter((c) => CHARS.some((x) => x[0] === c.kind)).slice(0, 3);
+
+function renderChars() {
+  $('#chars').replaceChildren(...CHARS.map(([kind, emo, label]) => {
+    const on = form.chars.some((c) => c.kind === kind);
+    const b = el(`<button type="button" class="card${on ? ' on' : ''}" aria-pressed="${on}"><span class="e">${emo}</span><span>${label}</span></button>`);
+    b.onclick = () => {
+      const i = form.chars.findIndex((c) => c.kind === kind);
+      if (i >= 0) form.chars.splice(i, 1); else if (form.chars.length < 3) form.chars.push({ kind, name: '' }); else return toast('Three characters is plenty for one tale ✨');
+      sfx.tap(); renderChars();
+    };
+    return b;
+  }));
+  $('#names').replaceChildren(...form.chars.map((c) => {
+    const row = el(`<label class="nm"><span>${emojiOf(c.kind)}</span><input type="text" maxlength="24" placeholder="Name your ${esc(c.kind)} (optional)" value="${esc(c.name)}"></label>`);
+    row.querySelector('input').oninput = (e) => { c.name = e.target.value; };
+    return row;
+  }));
+}
+function renderThemes() {
+  $('#themes').replaceChildren(...THEMES.map((t) => {
+    const b = el(`<button type="button" class="chip${form.theme === t && !$('#theme-custom').value ? ' on' : ''}">${t.replace(/^an? /, '')[0].toUpperCase() + t.replace(/^an? /, '').slice(1)}</button>`);
+    b.onclick = () => { form.theme = t; $('#theme-custom').value = ''; sfx.tap(); renderThemes(); };
+    return b;
+  }));
+}
+function renderWords() {
+  $('#wordchips').replaceChildren(...form.words.map((w, i) => {
+    const c = el(`<span class="wchip">${esc(w)} <button type="button" aria-label="Remove ${esc(w)}">×</button></span>`);
+    c.querySelector('button').onclick = () => { form.words.splice(i, 1); renderWords(); };
+    return c;
+  }));
+  $('#wordinput').placeholder = form.words.length ? (form.words.length < 3 ? 'add another…' : '') : 'e.g. fine';
+  $('#wordinput').disabled = form.words.length >= 3;
+}
+function addWord() {
+  const inp = $('#wordinput'), w = inp.value.replace(/[,;]/g, ' ').trim();
+  if (w && form.words.length < 3 && !form.words.some((x) => x.toLowerCase() === w.toLowerCase())) { form.words.push(w); sky.burst(inp.getBoundingClientRect().left + 20, inp.getBoundingClientRect().top, 10); sfx.tap(); }
+  inp.value = ''; renderWords();
+}
+$('#wordinput').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addWord(); } else if (e.key === 'Backspace' && !e.target.value && form.words.length) { form.words.pop(); renderWords(); } });
+$('#wordinput').addEventListener('blur', addWord);
+$('#wordbox').addEventListener('click', () => $('#wordinput').focus());
+$('#theme-custom').addEventListener('input', renderThemes);
+$('#levels').replaceChildren(...LEVELS.map(([k, label]) => {
+  const b = el(`<button type="button" data-k="${k}"><b>${k}</b><small>${label}</small></button>`);
+  b.onclick = () => { form.level = k; sfx.tap(); syncLevels(); };
+  return b;
+}));
+const syncLevels = () => [...$('#levels').children].forEach((b) => b.classList.toggle('on', b.dataset.k === form.level));
+$('#helplang').replaceChildren(...LANGS.map(([v, l]) => el(`<option value="${v}">${l}</option>`)));
+$('#helplang').onchange = (e) => { form.helpLang = e.target.value; };
+
+function initForm() {
+  renderChars(); renderThemes(); renderWords(); syncLevels();
+  $('#helplang').value = form.helpLang; $('#confusion').value = form.confusion || '';
+  $('#shelf-count').textContent = loadShelf().length ? `(${loadShelf().length})` : '';
+}
+initForm();
+
+const showErr = (m) => { const e = $('#err'); e.textContent = m; e.classList.toggle('hidden', !m); };
+$('#form').addEventListener('submit', async (e) => {
+  e.preventDefault(); addWord(); showErr('');
+  if (!form.chars.length) return showErr('Choose at least one character to star in your story.');
+  if (!form.words.length) return showErr('Add at least one magic word, like “fine”.');
+  form.confusion = $('#confusion').value.trim();
+  const theme = $('#theme-custom').value.trim() || form.theme;
+  prefs.form = { ...form, words: [] }; savePrefs();
+  await write({ characters: form.chars, theme, words: form.words, level: form.level, helpLang: form.helpLang, confusion: form.confusion, variant: 0 });
+});
+$('#btn-sample').onclick = () => openStory(SAMPLE);
+$('#btn-shelf').onclick = () => { renderShelf(); show('shelf'); };
+$('#shelf-back').onclick = () => show('setup');
+
+async function write(params) {
+  show('loading'); sky.burst(innerWidth / 2, innerHeight / 2, 40); music.setMood('mystery'); music.magic();
+  let i = 0; const msg = $('#load-msg'); msg.textContent = LOAD_MSGS[0];
+  const t = setInterval(() => { msg.textContent = LOAD_MSGS[++i % LOAD_MSGS.length]; }, 2600);
+  try {
+    const story = await generate(params); story.params = params;
+    saveToShelf(story); initForm();
+    openStory(story);
+  } catch (err) {
+    show('setup'); initForm();
+    showErr(err.message + (err.code === 'no_key' || err.code === 'no_api' ? ' You can still read the sample story below.' : ''));
+  } finally { clearInterval(t); }
+}
+
+function renderShelf() {
+  const list = loadShelf(), box = $('#shelf-list');
+  if (!list.length) { box.innerHTML = '<p class="empty">Your bookshelf is empty. Stories you make are saved here, so you can read them again for free.</p>'; return; }
+  box.replaceChildren(...list.map((s) => {
+    const row = el(`<div class="book-row"><button class="open"><span class="e">${(s.cast || []).map((c) => emojiOf(c.kind)).join('')}</span><span><b>${esc(s.title)}</b><small>${esc((s.magicWords || []).join(', '))} · ${esc(s.level || '')} · ${new Date(s.saved || Date.now()).toLocaleDateString()}</small></span></button><button class="del" aria-label="Delete ${esc(s.title)}">🗑</button></div>`);
+    row.querySelector('.open').onclick = () => openStory(s);
+    row.querySelector('.del').onclick = () => { removeFromShelf(s.id); renderShelf(); initForm(); };
+    return row;
+  }));
+}
+
+// ---------------- building the pages ----------------
+function actors(story, idx) { return `<div class="actors n${idx.length}">${idx.map((i, k) => `<span class="actor" style="--d:${k * 0.7}s" title="${esc(story.cast[i]?.name || '')}">${emojiOf(story.cast[i]?.kind)}</span>`).join('')}</div>`; }
+const pageNum = (n) => `<span class="pn">${n}</span>`;
+
+function titlePage(story) {
+  const p0 = story.pages[0];
+  return el(`<div class="page title-page"><div class="art tall">${scene(p0.scene, p0.time, 7)}${actors(story, (p0.chars?.length ? p0.chars : story.cast.map((_, i) => i)))}</div>
+    <div class="body center"><div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big">${esc(story.title)}</h2>
+    <p class="by">A story to learn <b>${esc((story.magicWords || []).join(' · '))}</b></p>
+    <p class="hint-turn">Swipe the page, or tap › to turn it</p></div></div>`);
+}
+function storyPage(story, p, n) {
+  const tone = p.note?.tone || 'neutral';
+  const node = el(`<div class="page story-page" data-mood="${p.mood}"><div class="art">${scene(p.scene, p.time, n * 13 + 3)}${actors(story, p.chars?.length ? p.chars : [0])}</div>
+    <div class="body"><p class="txt${n === 1 ? ' first' : ''}">${mark(p.text, tone)}</p>
+    ${p.note ? `<aside class="note tone-${tone}"><div class="nh"><span class="ni">${TONE_ICON[tone]}</span><b>${TONE_LABEL[tone]}</b></div><p>${esc(p.note.explain)}</p>${p.note.better ? `<p class="better">Try: <q>${esc(p.note.better)}</q> <button class="say sm" data-say="${esc(p.note.better)}" aria-label="Listen">🔊</button></p>` : ''}</aside>` : ''}</div>
+    <button class="say read" aria-label="Read the page aloud" title="Listen">🔊</button>${pageNum(n + 1)}</div>`);
+  node.querySelector('.read').onclick = () => { speak(p.text); music.tap(); };
+  node.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
+  node.querySelectorAll('.kw').forEach((k) => {
+    const go = () => { const r = k.getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top, 18); music.tap(); const nt = node.querySelector('.note'); if (nt) { nt.classList.remove('ping'); void nt.offsetWidth; nt.classList.add('ping'); } speak(k.textContent); };
+    k.onclick = go; k.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  });
+  return node;
+}
+function wordPage(w, n) {
+  const node = el(`<div class="page words-page"><div class="body scroll"><div class="orn-top">✦ Magic word ✦</div><h2 class="bigword">${esc(w.word)}</h2>
+    <ul class="senses">${w.senses.map((s) => `<li class="tone-${s.tone}"><span class="ni">${TONE_ICON[s.tone]}</span><div><b>${esc(s.meaning)}</b><em>${esc(s.example)}</em></div><button class="say sm" data-say="${esc(s.example)}" aria-label="Listen">🔊</button></li>`).join('')}</ul>
+    ${w.tip ? `<p class="tip">💡 ${esc(w.tip)}</p>` : ''}</div>${pageNum(n + 1)}</div>`);
+  node.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
+  return node;
+}
+function quizPage(q, qi, total, n, score) {
+  const node = el(`<div class="page quiz-page"><div class="body scroll"><div class="orn-top">✦ Quiz ${qi + 1} of ${total} ✦</div><h3 class="q">${esc(q.q)}</h3>
+    <div class="opts">${q.options.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join('')}</div><p class="why hidden"></p></div>${pageNum(n + 1)}</div>`);
+  node.querySelectorAll('.opt').forEach((b) => (b.onclick = () => {
+    if (node.dataset.done) return; node.dataset.done = 1;
+    const i = +b.dataset.i, ok = i === q.answer; score(ok);
+    node.querySelectorAll('.opt').forEach((o) => { o.disabled = true; if (+o.dataset.i === q.answer) o.classList.add('right'); });
+    if (!ok) b.classList.add('wrong');
+    const w = node.querySelector('.why'); w.textContent = (ok ? '✨ Yes! ' : 'Not quite. ') + q.why; w.classList.remove('hidden');
+    const r = b.getBoundingClientRect(); ok ? (sky.burst(r.left + r.width / 2, r.top, 40), music.good()) : music.oops();
+  }));
+  return node;
+}
+function endPage(story, n, getScore) {
+  const node = el(`<div class="page end-page"><div class="art">${scene('sky', 'night', 21)}</div><div class="body center"><div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big">The End</h2>
+    <p class="score"></p><div class="end-btns"><button class="btn-gold sm" data-a="again">📖 Read again</button>${story.params ? '<button class="btn-ghost" data-a="another">🔄 Another version</button>' : ''}<button class="btn-ghost" data-a="new">✨ New story</button></div></div>${pageNum(n + 1)}</div>`);
+  node.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === 'again') book.goTo(0); else if (a === 'new') { show('setup'); initForm(); } else if (a === 'another') write({ ...story.params, variant: (story.params.variant || 0) + 1 });
+  });
+  node.refresh = () => { const [s, t] = getScore(); node.querySelector('.score').textContent = t ? (s === t ? `Perfect! ${s} of ${t} right. You really understand it now ✨` : `Quiz: ${s} of ${t} right. Read the magic-word pages again to master it!`) : ''; };
+  return node;
+}
+
+// ---------------- reader ----------------
+function openStory(story) {
+  current = story; show('reader');
+  let right = 0, answered = 0; const total = story.quiz?.length || 0;
+  const score = (ok) => { answered++; if (ok) right++; end.refresh(); };
+  const end = endPage(story, 0, () => [right, answered]);
+  const pages = [titlePage(story)];
+  story.pages.forEach((p, i) => pages.push(storyPage(story, p, i + 1)));
+  (story.words || []).forEach((w) => pages.push(wordPage(w, pages.length)));
+  (story.quiz || []).forEach((q, i) => pages.push(quizPage(q, i, total, pages.length, score)));
+  pages.push(end); end.querySelector('.pn').textContent = pages.length;
+  // map page index -> mood for the music
+  const moods = pages.map((_, i) => (i >= 1 && i <= story.pages.length ? story.pages[i - 1].mood : i === 0 ? 'wonder' : 'tender'));
+  const upd = (i) => {
+    const total = pages.length, spread = book.spread;
+    $('#pg').textContent = spread && i > 0 ? `${i} – ${Math.min(total, i + 1)} / ${total}` : `${i + 1} / ${total}`;
+    $('#prev').disabled = book.f === 0; $('#next').disabled = spread ? book.f >= book.count : book.f >= book.count - 1;
+    music.setMood(moods[i] || 'wonder');
+  };
+  book = new Book($('#bookwrap'), pages, { onTurn: upd, onFlip: () => { sfx.turn(); const r = $('#bookwrap').getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top + r.height / 2, 14); } });
+  upd(0); music.setMood('wonder');
+  if (!localStorage.getItem('ouw.tipped')) { toast('Swipe the page to turn it ✨'); localStorage.setItem('ouw.tipped', '1'); }
+}
+$('#prev').onclick = () => book?.prev();
+$('#next').onclick = () => book?.next();
+
+// ---------------- chrome ----------------
+$('#btn-home').onclick = () => { if (cur === 'reader' || cur === 'shelf') { show('setup'); initForm(); } else show('setup'); };
+const syncMusicBtn = () => { $('#btn-music').setAttribute('aria-pressed', music.on); $('#btn-music').classList.toggle('off', !music.on); };
+$('#btn-music').onclick = async () => { if (!music.ready) await music.start(); music.setOn(!music.on); prefs.mute = !music.on; savePrefs(); syncMusicBtn(); };
+if (prefs.mute) { music.on = false; syncMusicBtn(); }
+let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+// a little fairy dust on every button press
+addEventListener('pointerdown', (e) => { if (e.target.closest('button,.card,.chip')) sky.burst(e.clientX, e.clientY, 8); });
+if ('serviceWorker' in navigator && 0) navigator.serviceWorker.register('sw.js');
+if (location.hash === '#sample') { $('#closed-book').click(); setTimeout(() => openStory(SAMPLE), 1800); }
+window.__ouw = { openStory, SAMPLE, get book() { return book; }, show };

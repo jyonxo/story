@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "once-upon-a-word",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  // Static site lives in ./public. Only /api/* runs the Worker; everything else is served straight from the CDN (free, fast).
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    // "gemini" (cheapest, has a free tier) or "anthropic"
+    "AI_PROVIDER": "gemini",
+    "GEMINI_MODEL": "gemini-2.5-flash",
+    "ANTHROPIC_MODEL": "claude-haiku-5-5",
+    // soft per-visitor limit for NEW (uncached) stories per hour; needs the KV binding below
+    "HOURLY_LIMIT": "12"
+  }
+  // OPTIONAL but recommended (cache + rate limit): create a KV namespace, then uncomment:
+  //   npx wrangler kv namespace create STORIES
+  // "kv_namespaces": [{ "binding": "STORIES", "id": "<id printed by the command above>" }]
+}

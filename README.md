@@ -1,0 +1,53 @@
+# Once Upon a Word ✨
+
+A magical storybook that teaches how English is *really* used. A learner picks characters, a place and 1–3 "magic words"
+(and, optionally, a mistake they keep making). An AI writes a short fairy tale that shows each word in several senses
+and tones, with colour-coded notes (☀️ warm · ❄️ cold/reluctant · 💬 neutral), a "try this instead" phrase, a magic-word
+summary page and a quiz. Read aloud with the 🔊 buttons.
+
+* Pages turn with a real 3D fold: flick/drag on touch or mouse, arrow keys, or the ‹ › buttons
+* Two-page spread on tablets/desktops, single page on phones (rotating keeps your place)
+* Twinkling starfield, shooting stars, fairy dust, procedural illustrations, generative music-box score that follows the story's mood
+* No build step: static files in `public/` + one Cloudflare Worker (`src/worker.js`) that talks to the AI
+
+## Run it
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars   # put your key in .dev.vars
+npm run dev                       # http://localhost:8787
+```
+Without a key the app still works: the bundled sample story (about the word *fine*) is free and offline-friendly.
+Stories you make are saved to the on-device bookshelf (localStorage) so re-reading never costs anything.
+
+## Deploy to Cloudflare
+
+```bash
+npx wrangler login
+npx wrangler secret put GEMINI_API_KEY      # key from https://aistudio.google.com/apikey
+npx wrangler kv namespace create STORIES    # optional but recommended: cache + rate limit
+#   then uncomment kv_namespaces in wrangler.jsonc and paste the id
+npm run deploy
+```
+Only `/api/*` runs the Worker; the site itself is served from Cloudflare's CDN (free).
+
+## Keeping AI cost tiny
+
+* One call per story (~1.5k output tokens). Gemini 2.5 Flash is roughly a fraction of a cent per story; Flash‑Lite (`GEMINI_MODEL`) is cheaper still, and Google's free tier covers light use.
+* Identical requests are served from KV (free). "Another version" bumps a `variant` number so it is a new generation.
+* Soft per-visitor hourly limit (`HOURLY_LIMIT`), input length caps, `max output` cap. Add a Cloudflare rate-limiting rule on `/api/story` for hard protection.
+* Illustrations are procedural SVG chosen by name, not generated images; music is synthesised in the browser.
+* Switch provider with `AI_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (model in `ANTHROPIC_MODEL`).
+
+## Layout
+
+| path | what |
+|---|---|
+| `public/js/book.js` | 3D page-turn engine (drag, flick, spread/single) |
+| `public/js/scenes.js` | the 8 illustrated scenes × 4 times of day |
+| `public/js/audio.js` | generative fairy-tale music + sounds |
+| `public/js/stars.js` | twinkling sky |
+| `public/js/app.js` | screens, form, page builders |
+| `public/js/sample.js` | hand-written sample story |
+| `src/worker.js` | `/api/story`: prompt, Gemini/Anthropic calls, validation, cache |
+| `tests/worker.test.mjs` | `npm test` (mocked AI) |

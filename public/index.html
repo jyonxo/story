@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#070a24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Pick your characters and a few English words, and a magical storybook shows you how to really use them.">
+<title>Once Upon a Word ✨</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Lora:ital,wght@0,400;0,600;1,400&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<main id="app">
+  <!-- 1. closed storybook -->
+  <section id="cover" class="screen">
+    <button id="closed-book" class="closed-book" aria-label="Open the storybook">
+      <span class="inside"><span class="once">Once upon a time…</span></span>
+      <span class="cover-face">
+        <span class="orn tl">❦</span><span class="orn tr">❦</span><span class="orn bl">❦</span><span class="orn br">❦</span>
+        <span class="c-star">✦</span>
+        <span class="c-title">Once Upon<br>a Word</span>
+        <span class="c-sub">Magical stories for learning English</span>
+        <span class="c-moon" aria-hidden="true"></span>
+        <span class="cover-back"></span>
+      </span>
+    </button>
+    <p class="tap-hint">Tap the book to open it</p>
+  </section>
+
+  <!-- 2. make a story -->
+  <section id="setup" class="screen hidden">
+    <form id="form" class="parchment" autocomplete="off">
+      <h1 class="h-fancy">Make your story</h1>
+      <p class="lede">Choose who is in your tale, where it happens, and the English words you want to understand deeply.</p>
+
+      <fieldset>
+        <legend><b>1</b> Who is in the story? <small>(pick up to 3)</small></legend>
+        <div id="chars" class="grid chars"></div>
+        <div id="names" class="names"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend><b>2</b> Where does it happen?</legend>
+        <div id="themes" class="chips"></div>
+        <input id="theme-custom" type="text" maxlength="60" placeholder="…or type your own place" aria-label="Custom place">
+      </fieldset>
+
+      <fieldset>
+        <legend><b>3</b> Magic words <small>(1 to 3 words or phrases)</small></legend>
+        <div id="wordbox" class="wordbox"><span id="wordchips"></span><input id="wordinput" type="text" maxlength="40" placeholder="e.g. fine" aria-label="Add a magic word"></div>
+        <small class="hint">Press Enter after each one. Words with several meanings make the best stories.</small>
+      </fieldset>
+
+      <fieldset>
+        <legend><b>4</b> Anything confusing? <small>(optional)</small></legend>
+        <textarea id="confusion" rows="2" maxlength="280" placeholder="e.g. I said “Fine, let's do it” but my friend thought I was unhappy…"></textarea>
+      </fieldset>
+
+      <div class="row2">
+        <fieldset>
+          <legend><b>5</b> Your level</legend>
+          <div id="levels" class="seg"></div>
+        </fieldset>
+        <fieldset>
+          <legend><b>6</b> Explain in</legend>
+          <select id="helplang" aria-label="Language for explanations"></select>
+        </fieldset>
+      </div>
+
+      <button id="go" class="btn-gold" type="submit">✨ Write my story ✨</button>
+      <div class="alt">
+        <button type="button" id="btn-sample" class="btn-link">Read the sample story</button>
+        <span>·</span>
+        <button type="button" id="btn-shelf" class="btn-link">My bookshelf <span id="shelf-count"></span></button>
+      </div>
+      <p id="err" class="err hidden" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- shelf -->
+  <section id="shelf" class="screen hidden">
+    <div class="parchment">
+      <h1 class="h-fancy">My bookshelf</h1>
+      <div id="shelf-list" class="shelf-list"></div>
+      <button id="shelf-back" class="btn-link" type="button">← Back</button>
+    </div>
+  </section>
+
+  <!-- 3. writing -->
+  <section id="loading" class="screen hidden">
+    <div class="quill" aria-hidden="true">🪶</div>
+    <p id="load-msg" class="load-msg">The storyteller is waking up…</p>
+    <div class="shimmer"></div>
+  </section>
+
+  <!-- 4. reading -->
+  <section id="reader" class="screen hidden">
+    <div id="bookwrap"></div>
+    <div id="pager" class="pager"><button id="prev" aria-label="Previous page">‹</button><span id="pg">1 / 1</span><button id="next" aria-label="Next page">›</button></div>
+  </section>
+
+  <div id="topbtns" class="topbtns hidden">
+    <button id="btn-home" aria-label="Home" title="New story">⌂</button>
+    <button id="btn-music" aria-label="Music" title="Music on/off" aria-pressed="true">♪</button>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# copy to .dev.vars for `npx wrangler dev`  (never commit .dev.vars)
+GEMINI_API_KEY=your-google-ai-studio-key
+# ANTHROPIC_API_KEY=your-key   (only if AI_PROVIDER=anthropic)
