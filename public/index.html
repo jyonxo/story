@@ -71,14 +71,18 @@
         <textarea id="confusion" rows="2" maxlength="280" placeholder="e.g. I said “That’s interesting” and my friend thought I didn’t like her cake…"></textarea>
       </fieldset>
 
+      <fieldset>
+        <legend><b>5</b> Your English level <small>(C1/C2 = novel-style prose)</small></legend>
+        <div id="levels" class="seg six"></div>
+      </fieldset>
       <div class="row2">
         <fieldset>
-          <legend><b>5</b> Your level</legend>
-          <div id="levels" class="seg"></div>
+          <legend><b>6</b> Story length</legend>
+          <div id="lengths" class="seg three"></div>
         </fieldset>
         <fieldset>
-          <legend><b>6</b> Explain in</legend>
-          <select id="helplang" aria-label="Language for explanations"></select>
+          <legend><b>7</b> Show a translation in</legend>
+          <select id="helplang" aria-label="Language for the translated version"></select>
         </fieldset>
       </div>
 
@@ -114,6 +118,7 @@
     <div id="pager" class="pager"><button id="prev" aria-label="Previous page">‹</button><span id="pg">1 / 1</span><button id="next" aria-label="Next page">›</button></div>
   </section>
 
+  <div id="langtab" class="langtab hidden" role="tablist" aria-label="Story language"></div>
   <div id="topbtns" class="topbtns hidden">
     <button id="btn-home" aria-label="Home" title="New story">⌂</button>
     <button id="btn-music" aria-label="Music" title="Music on/off" aria-pressed="true">♪</button>

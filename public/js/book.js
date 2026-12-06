@@ -10,6 +10,7 @@ export class Book {
     this.el = document.createElement('div'); this.el.className = 'book'; host.appendChild(this.el);
     this.ro = new ResizeObserver(() => this.layout()); this.ro.observe(host);
     this.el.addEventListener('pointerdown', (e) => this.down(e));
+    this.el.addEventListener('click', (e) => { if (this._swiped) { e.stopPropagation(); e.preventDefault(); } }, true);   // a swipe is not a tap
     addEventListener('pointermove', (this._mv = (e) => this.move(e)));
     addEventListener('pointerup', (this._up = (e) => this.up(e)));
     addEventListener('pointercancel', this._up);
@@ -113,7 +114,7 @@ export class Book {
   // ----- dragging (flick to turn)
   down(e) {
     if (this.drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if (e.target.closest('button,a,input,textarea,select,.kw,.opt')) return;
+    if (e.target.closest('input,textarea,select')) return;
     const r = this.el.getBoundingClientRect();
     this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, lx: e.clientX, lt: performance.now(), v: 0, j: -1, dir: 0, started: false, left: e.clientX < r.left + r.width / 2 };
   }
@@ -124,7 +125,7 @@ export class Book {
       if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.2) { if (Math.abs(dy) > 14) this.drag = null; return; }
       const dir = dx < 0 ? 1 : -1;
       if ((this.spread && ((dir > 0 && d.left) || (dir < 0 && !d.left))) || (dir > 0 ? this.f >= this.count - (this.spread ? 0 : 1) : this.f <= 0)) { this.drag = null; return; }
-      d.dir = dir; d.j = dir > 0 ? this.f : this.f - 1; d.started = true; this.leaves[d.j].busy = 1; this.updateVis(); this.onFlip(dir);
+      d.dir = dir; d.j = dir > 0 ? this.f : this.f - 1; d.started = true; this._swiped = true; this.leaves[d.j].busy = 1; this.updateVis(); this.onFlip(dir);
       try { this.el.setPointerCapture(e.pointerId); } catch {}
     }
     const span = this.pw * (this.spread ? 1.1 : 0.95);
@@ -134,7 +135,7 @@ export class Book {
     e.preventDefault();
   }
   async up(e) {
-    const d = this.drag; if (!d || e.pointerId !== d.id) return; this.drag = null; if (!d.started) return;
+    const d = this.drag; if (!d || e.pointerId !== d.id) return; this.drag = null; if (!d.started) return; setTimeout(() => (this._swiped = false), 60);
     const l = this.leaves[d.j], p = Math.abs(l.a) / 180, progress = d.dir > 0 ? p : 1 - p;
     const flick = d.dir > 0 ? -d.v > 0.45 : d.v > 0.45;
     const commit = (flick && progress > 0.07) || progress > 0.38;

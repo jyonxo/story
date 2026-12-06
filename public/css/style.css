@@ -178,3 +178,19 @@ textarea { resize: vertical; }
 .tcard b { font: 700 .98rem var(--ui); } .tcard span { font: .78rem/1.3 var(--serif); opacity: .75; }
 .tcard:hover { transform: translateY(-1px); }
 .tcard.on { background: linear-gradient(#fff4c4, #ffe08a); border-color: var(--gold2); box-shadow: 0 0 0 3px #f3a93a44, 0 0 14px #ffd36a88; }
+
+/* ---------- level / length selectors ---------- */
+.seg.six { grid-template-columns: repeat(3, 1fr); } .seg.three { grid-template-columns: repeat(3, 1fr); }
+.row2 { grid-template-columns: 1.2fr 1fr; }
+/* ---------- language tab ---------- */
+.langtab { position: absolute; top: calc(8px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; padding: 3px; border-radius: 999px; background: #1b1048cc; border: 1px solid #f1cb7466; backdrop-filter: blur(8px); z-index: 50; box-shadow: 0 4px 18px #0006; max-width: calc(100vw - 130px); }
+.langtab button { padding: 8px 16px; border-radius: 999px; font: 700 .9rem var(--ui); color: #e0d2ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .25s, color .25s; }
+.langtab button.on { background: linear-gradient(#ffe69a, #ffbf3d); color: #3b1a00; box-shadow: 0 0 14px #ffd36a88; }
+@media (max-width: 560px) { .langtab { left: 10px; transform: none; } .langtab button { padding: 8px 12px; font-size: .82rem; } }
+.has-tab #bookwrap { top: calc(60px + var(--safe-t)); }
+/* ---------- dense (long, advanced) pages ---------- */
+.story-page .body { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #b8851f55 transparent; }
+.story-page.dense .art { flex-basis: 27%; }
+.story-page.dense .txt { font-size: clamp(13.5px, 3.75cqw, 18.5px); line-height: 1.58; }
+.story-page.dense .note { font-size: clamp(12px, 3.2cqw, 15.5px); }
+.story-page.dense .actor { font-size: clamp(28px, 9cqw, 56px); }

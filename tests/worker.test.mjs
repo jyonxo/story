@@ -23,12 +23,22 @@ const input = { characters: [{ kind: 'fox', name: 'Luna' }], theme: 'moon', word
 assert.throws(() => parseInput({ characters: [], words: ['a'] }), /character/);
 assert.throws(() => parseInput({ characters: [{ kind: 'fox' }], words: [] }), /word/);
 const p = parseInput({ ...input, level: 'Z9', words: ['a', 'b', 'c', 'd'], characters: Array(6).fill({ kind: 'fox' }) });
-assert.equal(p.level, 'A2'); assert.equal(p.words.length, 3); assert.equal(p.characters.length, 3);
+assert.equal(p.level, 'B2'); assert.equal(p.length, 'medium'); assert.equal(p.words.length, 3); assert.equal(p.characters.length, 3);
 assert.ok(!/[{}]/.test(parseInput(input).confusion));
 assert.match(buildPrompt(parseInput(input)).system, /Spanish/);
 const hp = parseInput({ ...input, hints: [{ word: 'fine', hint: 'cold <b>when flat' }, { word: '', hint: 'x' }, { word: 'a', hint: 'b' }, 7, null] });
 assert.equal(hp.hints.length, 2); assert.ok(!hp.hints[0].hint.includes('<'));
 assert.match(buildPrompt(hp).user, /nuance notes[\s\S]*"fine": cold/);
+
+// bilingual + length + advanced levels
+const bi = parseInput({ ...input, level: 'C2', length: 'long' });
+assert.equal(bi.level, 'C2'); assert.equal(bi.length, 'long');
+assert.match(buildPrompt(bi).system, /Exactly 10 story pages[\s\S]*150-200 words/); assert.match(buildPrompt(bi).system, /"textN"/);
+assert.doesNotMatch(buildPrompt(parseInput({ ...input, helpLang: 'English' })).system, /textN/);
+const nb = normalizeStory({ ...goodModel, titleN: 'Zorro', pages: goodModel.pages.map((p) => ({ ...p, textN: 'Hola **fine**', note: p.note && { ...p.note, explainN: 'frio' } })) }, bi);
+assert.equal(nb.bilingual, true); assert.equal(nb.titleN, 'Zorro'); assert.equal(nb.pages[0].textN, 'Hola **fine**'); assert.equal(nb.pages[1].note.explainN, 'frio');
+const en = normalizeStory({ ...goodModel, pages: goodModel.pages.map((p) => ({ ...p, textN: 'x' })) }, parseInput({ ...input, helpLang: 'English' }));
+assert.equal(en.bilingual, false); assert.equal(en.pages[0].textN, undefined);
 
 // normalisation
 const n = normalizeStory(goodModel, parseInput(input));

@@ -16,7 +16,8 @@ const CHARS = [
 ];
 const emojiOf = (kind) => (CHARS.find((c) => c[0] === kind) || [0, '✨'])[1];
 const THEMES = ['an enchanted forest', 'a moon castle', 'under the sea', 'a kingdom in the clouds', 'a dragon mountain', 'a crystal cave', 'a magic garden', 'a cozy village'];
-const LEVELS = [['A1', 'Beginner'], ['A2', 'Elementary'], ['B1', 'Intermediate'], ['B2', 'Upper-int.']];
+const LEVELS = [['A1', 'Beginner'], ['A2', 'Elementary'], ['B1', 'Intermediate'], ['B2', 'Upper-int.'], ['C1', 'Advanced'], ['C2', 'Novel reader']];
+const LENGTHS = [['short', 'Short', '6 pages'], ['medium', 'Medium', '8 pages'], ['long', 'Long', '10 pages']];
 const LANGS = [['English', 'English (no translation)'], ['Spanish', 'Español'], ['Portuguese', 'Português'], ['French', 'Français'], ['German', 'Deutsch'], ['Italian', 'Italiano'], ['Russian', 'Русский'], ['Ukrainian', 'Українська'], ['Polish', 'Polski'], ['Turkish', 'Türkçe'], ['Arabic', 'العربية'], ['Hindi', 'हिन्दी'], ['Chinese', '中文'], ['Japanese', '日本語'], ['Korean', '한국어'], ['Vietnamese', 'Tiếng Việt'], ['Thai', 'ภาษาไทย'], ['Indonesian', 'Bahasa Indonesia'], ['Filipino', 'Filipino']];
 const LOAD_MSGS = ['The storyteller is waking up…', 'Sprinkling a little stardust…', 'Choosing the perfect words…', 'Asking the moon for ideas…', 'Dipping the quill in silver ink…', 'Painting the pictures…', 'Almost ready, turn the page soon…'];
 const TONE_ICON = { warm: '☀️', cool: '❄️', neutral: '💬' };
@@ -35,6 +36,7 @@ function show(name) {
   cur = name;
   for (const s of screens) $('#' + s).classList.toggle('hidden', s !== name);
   $('#topbtns').classList.toggle('hidden', name === 'cover');
+  if (name !== 'reader') { $('#langtab').classList.add('hidden'); document.body.classList.remove('has-tab'); }
   $('#' + name).classList.add('enter'); setTimeout(() => $('#' + name).classList.remove('enter'), 700);
   if (name !== 'reader' && book) { book.destroy(); book = null; speechSynthesis?.cancel?.(); }
   if (name === 'setup' || name === 'shelf') $('#' + name + ' .parchment').scrollTop = 0;
@@ -50,7 +52,7 @@ $('#closed-book').addEventListener('click', async (e) => {
 });
 
 // ---------------- setup form ----------------
-const form = { chars: [], theme: THEMES[1], words: [], level: 'A2', helpLang: 'English', ...prefs.form };
+const form = { chars: [], theme: THEMES[1], words: [], level: 'C1', length: 'medium', helpLang: 'English', ...prefs.form };
 form.chars = (form.chars || []).filter((c) => CHARS.some((x) => x[0] === c.kind)).slice(0, 3);
 
 function renderChars() {
@@ -127,11 +129,17 @@ $('#levels').replaceChildren(...LEVELS.map(([k, label]) => {
   return b;
 }));
 const syncLevels = () => [...$('#levels').children].forEach((b) => b.classList.toggle('on', b.dataset.k === form.level));
+$('#lengths').replaceChildren(...LENGTHS.map(([k, label, sub]) => {
+  const b = el(`<button type="button" data-k="${k}"><b>${label}</b><small>${sub}</small></button>`);
+  b.onclick = () => { form.length = k; sfx.tap(); syncLengths(); };
+  return b;
+}));
+const syncLengths = () => [...$('#lengths').children].forEach((b) => b.classList.toggle('on', b.dataset.k === form.length));
 $('#helplang').replaceChildren(...LANGS.map(([v, l]) => el(`<option value="${v}">${l}</option>`)));
 $('#helplang').onchange = (e) => { form.helpLang = e.target.value; };
 
 function initForm() {
-  renderChars(); renderThemes(); renderWords(); syncLevels();
+  renderChars(); renderThemes(); renderWords(); syncLevels(); syncLengths();
   $('#helplang').value = form.helpLang; $('#confusion').value = form.confusion || '';
   $('#shelf-count').textContent = loadShelf().length ? `(${loadShelf().length})` : '';
 }
@@ -145,7 +153,7 @@ $('#form').addEventListener('submit', async (e) => {
   form.confusion = $('#confusion').value.trim();
   const theme = $('#theme-custom').value.trim() || form.theme;
   prefs.form = { ...form, words: [] }; savePrefs();
-  await write({ characters: form.chars, theme, words: form.words, hints: form.words.map(hintFor).filter(Boolean), level: form.level, helpLang: form.helpLang, confusion: form.confusion, variant: 0 });
+  await write({ characters: form.chars, theme, words: form.words, hints: form.words.map(hintFor).filter(Boolean), level: form.level, length: form.length, helpLang: form.helpLang, confusion: form.confusion, variant: 0 });
 });
 $('#btn-sample').onclick = () => openStory(SAMPLE);
 $('#btn-shelf').onclick = () => { renderShelf(); show('shelf'); };
@@ -180,46 +188,58 @@ function renderShelf() {
 function actors(story, idx) { return `<div class="actors n${idx.length}">${idx.map((i, k) => `<span class="actor" style="--d:${k * 0.7}s" title="${esc(story.cast[i]?.name || '')}">${emojiOf(story.cast[i]?.kind)}</span>`).join('')}</div>`; }
 const pageNum = (n) => `<span class="pn">${n}</span>`;
 
+// language view: 'en' or 'n' (the learner's own language, when the story is bilingual)
+let view = 'en', refreshers = [];
+const T = (en, n) => (view === 'n' && n ? n : en);
+const reg = (node, fn) => { fn(); refreshers.push(fn); return node; };
+
 function titlePage(story) {
   const p0 = story.pages[0];
-  return el(`<div class="page title-page"><div class="art tall">${scene(p0.scene, p0.time, 7)}${actors(story, (p0.chars?.length ? p0.chars : story.cast.map((_, i) => i)))}</div>
-    <div class="body center"><div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big">${esc(story.title)}</h2>
+  const node = el(`<div class="page title-page"><div class="art tall">${scene(p0.scene, p0.time, 7)}${actors(story, (p0.chars?.length ? p0.chars : story.cast.map((_, i) => i)))}</div>
+    <div class="body center"><div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big"></h2>
     <p class="by">A story to learn <b>${esc((story.magicWords || []).join(' · '))}</b></p>
     <p class="hint-turn">Swipe the page, or tap › to turn it</p></div></div>`);
+  return reg(node, () => { node.querySelector('h2').textContent = T(story.title, story.titleN); });
 }
 function storyPage(story, p, n) {
   const tone = p.note?.tone || 'neutral';
-  const node = el(`<div class="page story-page" data-mood="${p.mood}"><div class="art">${scene(p.scene, p.time, n * 13 + 3)}${actors(story, p.chars?.length ? p.chars : [0])}</div>
-    <div class="body"><p class="txt${n === 1 ? ' first' : ''}">${mark(p.text, tone)}</p>
-    ${p.note ? `<aside class="note tone-${tone}"><div class="nh"><span class="ni">${TONE_ICON[tone]}</span><b>${TONE_LABEL[tone]}</b></div><p>${esc(p.note.explain)}</p>${p.note.better ? `<p class="better">Try: <q>${esc(p.note.better)}</q> <button class="say sm" data-say="${esc(p.note.better)}" aria-label="Listen">🔊</button></p>` : ''}</aside>` : ''}</div>
-    <button class="say read" aria-label="Read the page aloud" title="Listen">🔊</button>${pageNum(n + 1)}</div>`);
+  const node = el(`<div class="page story-page${(p.text || '').length > 420 ? ' dense' : ''}" data-mood="${p.mood}"><div class="art">${scene(p.scene, p.time, n * 13 + 3)}${actors(story, p.chars?.length ? p.chars : [0])}</div>
+    <div class="body"><p class="txt${n === 1 ? ' first' : ''}"></p><div class="slot"></div></div>
+    <button class="say read" aria-label="Read the page aloud in English" title="Listen (English)">🔊</button>${pageNum(n + 1)}</div>`);
+  const txt = node.querySelector('.txt'), slot = node.querySelector('.slot');
   node.querySelector('.read').onclick = () => { speak(p.text); music.tap(); };
-  node.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
-  node.querySelectorAll('.kw').forEach((k) => {
-    const go = () => { const r = k.getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top, 18); music.tap(); const nt = node.querySelector('.note'); if (nt) { nt.classList.remove('ping'); void nt.offsetWidth; nt.classList.add('ping'); } speak(k.textContent); };
-    k.onclick = go; k.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const ping = (k) => { const r = k.getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top, 18); music.tap(); const nt = node.querySelector('.note'); if (nt) { nt.classList.remove('ping'); void nt.offsetWidth; nt.classList.add('ping'); } if (view === 'en') speak(k.textContent); };
+  txt.addEventListener('click', (e) => { const k = e.target.closest('.kw'); if (k) ping(k); });
+  txt.addEventListener('keydown', (e) => { const k = e.target.closest('.kw'); if (k && e.key === 'Enter') ping(k); });
+  return reg(node, () => {
+    txt.innerHTML = mark(T(p.text, p.textN), tone);
+    slot.innerHTML = p.note ? `<aside class="note tone-${tone}"><div class="nh"><span class="ni">${TONE_ICON[tone]}</span><b>${TONE_LABEL[tone]}</b></div><p>${esc(T(p.note.explain, p.note.explainN))}</p>${p.note.better ? `<p class="better">Try: <q>${esc(p.note.better)}</q> <button class="say sm" data-say="${esc(p.note.better)}" aria-label="Listen">🔊</button></p>` : ''}</aside>` : '';
+    slot.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
   });
-  return node;
 }
 function wordPage(w, n) {
-  const node = el(`<div class="page words-page"><div class="body scroll"><div class="orn-top">✦ Magic word ✦</div><h2 class="bigword">${esc(w.word)}</h2>
-    <ul class="senses">${w.senses.map((s) => `<li class="tone-${s.tone}"><span class="ni">${TONE_ICON[s.tone]}</span><div><b>${esc(s.meaning)}</b><em>${esc(s.example)}</em></div><button class="say sm" data-say="${esc(s.example)}" aria-label="Listen">🔊</button></li>`).join('')}</ul>
-    ${w.tip ? `<p class="tip">💡 ${esc(w.tip)}</p>` : ''}</div>${pageNum(n + 1)}</div>`);
-  node.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
-  return node;
+  const node = el(`<div class="page words-page"><div class="body scroll"></div>${pageNum(n + 1)}</div>`);
+  const body = node.querySelector('.body');
+  return reg(node, () => {
+    body.innerHTML = `<div class="orn-top">✦ Magic word ✦</div><h2 class="bigword">${esc(w.word)}</h2>
+    <ul class="senses">${w.senses.map((s) => `<li class="tone-${s.tone}"><span class="ni">${TONE_ICON[s.tone]}</span><div><b>${esc(T(s.meaning, s.meaningN))}</b><em>${esc(s.example)}</em></div><button class="say sm" data-say="${esc(s.example)}" aria-label="Listen">🔊</button></li>`).join('')}</ul>
+    ${w.tip ? `<p class="tip">💡 ${esc(T(w.tip, w.tipN))}</p>` : ''}`;
+    body.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
+  });
 }
 function quizPage(q, qi, total, n, score) {
   const node = el(`<div class="page quiz-page"><div class="body scroll"><div class="orn-top">✦ Quiz ${qi + 1} of ${total} ✦</div><h3 class="q">${esc(q.q)}</h3>
     <div class="opts">${q.options.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join('')}</div><p class="why hidden"></p></div>${pageNum(n + 1)}</div>`);
+  const why = node.querySelector('.why'); let verdict = '';
   node.querySelectorAll('.opt').forEach((b) => (b.onclick = () => {
     if (node.dataset.done) return; node.dataset.done = 1;
     const i = +b.dataset.i, ok = i === q.answer; score(ok);
     node.querySelectorAll('.opt').forEach((o) => { o.disabled = true; if (+o.dataset.i === q.answer) o.classList.add('right'); });
     if (!ok) b.classList.add('wrong');
-    const w = node.querySelector('.why'); w.textContent = (ok ? '✨ Yes! ' : 'Not quite. ') + q.why; w.classList.remove('hidden');
+    verdict = ok ? '✨ Yes! ' : 'Not quite. '; why.textContent = verdict + T(q.why, q.whyN); why.classList.remove('hidden');
     const r = b.getBoundingClientRect(); ok ? (sky.burst(r.left + r.width / 2, r.top, 40), music.good()) : music.oops();
   }));
-  return node;
+  return reg(node, () => { if (verdict) why.textContent = verdict + T(q.why, q.whyN); });
 }
 function endPage(story, n, getScore) {
   const node = el(`<div class="page end-page"><div class="art">${scene('sky', 'night', 21)}</div><div class="body center"><div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big">The End</h2>
@@ -233,8 +253,14 @@ function endPage(story, n, getScore) {
 }
 
 // ---------------- reader ----------------
+function setView(v) {
+  view = v; refreshers.forEach((f) => f());
+  [...$('#langtab').children].forEach((b) => { const on = b.dataset.l === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  sfx.tap();
+}
 function openStory(story) {
-  current = story; show('reader');
+  current = story; refreshers = []; view = 'en';
+  show('reader');
   let right = 0, answered = 0; const total = story.quiz?.length || 0;
   const score = (ok) => { answered++; if (ok) right++; end.refresh(); };
   const end = endPage(story, 0, () => [right, answered]);
@@ -243,6 +269,15 @@ function openStory(story) {
   (story.words || []).forEach((w) => pages.push(wordPage(w, pages.length)));
   (story.quiz || []).forEach((q, i) => pages.push(quizPage(q, i, total, pages.length, score)));
   pages.push(end); end.querySelector('.pn').textContent = pages.length;
+  // language tab (only for bilingual stories)
+  const lt = $('#langtab'), bi = !!story.bilingual;
+  lt.classList.toggle('hidden', !bi);
+  if (bi) {
+    const nativeName = (LANGS.find((l) => l[0] === story.helpLang) || [0, story.helpLang])[1];
+    lt.replaceChildren(...[['en', 'English'], ['n', nativeName]].map(([l, label]) => { const b = el(`<button type="button" role="tab" data-l="${l}">${esc(label)}</button>`); b.onclick = () => setView(l); return b; }));
+    [...lt.children][0].classList.add('on');
+  }
+  document.body.classList.toggle('has-tab', bi);
   // map page index -> mood for the music
   const moods = pages.map((_, i) => (i >= 1 && i <= story.pages.length ? story.pages[i - 1].mood : i === 0 ? 'wonder' : 'tender'));
   const upd = (i) => {

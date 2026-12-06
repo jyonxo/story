@@ -5,6 +5,8 @@ A magical storybook that teaches how English is *really* used. A learner picks c
 and tones, with colour-coded notes (☀️ warm · ❄️ cold/reluctant · 💬 neutral), a "try this instead" phrase, a magic-word
 summary page and a quiz. Read aloud with the 🔊 buttons.
 
+* **Bilingual**: pick the learner's language and every story is written in English *and* that language; a tab at the top flips the whole book (story, notes, meanings, tips, quiz explanations) instantly
+* **Levels A1–C2 and three lengths** (6 / 8 / 10 pages, up to ~200 words a page). C1/C2 produce novel-style prose for advanced readers
 * Pages turn with a real 3D fold: flick/drag on touch or mouse, arrow keys, or the ‹ › buttons
 * Two-page spread on tablets/desktops, single page on phones (rotating keeps your place)
 * Twinkling starfield, shooting stars, fairy dust, procedural illustrations, generative music-box score that follows the story's mood
