@@ -1,6 +1,6 @@
 // Run: node tests/worker.test.mjs   (no network, no key: Gemini and KV are mocked)
 import assert from 'node:assert/strict';
-import worker, { parseInput, normalizeStory, extractJSON, buildPrompt } from '../src/worker.js';
+import worker, { parseInput, normalizeStory, extractJSON, buildPrompt, tidyMarks } from '../src/worker.js';
 
 const kv = () => { const m = new Map(); return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => void m.set(k, v) }; };
 const goodModel = {
@@ -39,6 +39,19 @@ const nb = normalizeStory({ ...goodModel, titleN: 'Zorro', pages: goodModel.page
 assert.equal(nb.bilingual, true); assert.equal(nb.titleN, 'Zorro'); assert.equal(nb.pages[0].textN, 'Hola **fine**'); assert.equal(nb.pages[1].note.explainN, 'frio');
 const en = normalizeStory({ ...goodModel, pages: goodModel.pages.map((p) => ({ ...p, textN: 'x' })) }, parseInput({ ...input, helpLang: 'English' }));
 assert.equal(en.bilingual, false); assert.equal(en.pages[0].textN, undefined);
+
+// novel marks get tidied
+const tm = tidyMarks('He said **“Actually,”** coldly. **“I thought** you left.” Later: **Actually, I** agree. And **currently** here.', 'Dijo **“En realidad,”** frío. **“Pensé** que te fuiste.” Luego: **En realidad, yo** acepto. Y **actualmente** aquí.',
+  [{ tone: 'cool', explain: 'a' }, { tone: 'cool', explain: 'b' }, { tone: 'warm', explain: 'c' }, { tone: 'neutral', explain: 'd' }], ['actually']);
+assert.equal(tm.text, 'He said “**Actually**,” coldly. “I thought you left.” Later: **Actually**, I agree. And currently here.');
+assert.deepEqual(tm.marks.map((m) => [m.phrase, m.explain]), [['Actually', 'a'], ['Actually', 'c']]);
+assert.equal(tm.textN, 'Dijo **“En realidad,”** frío. “Pensé** que te fuiste.” Luego: **En realidad, yo** acepto. Y actualmente aquí.'.replace('“Pensé**', '**“Pensé**').replace('**“Pensé**', '“Pensé'));
+assert.equal(tidyMarks('a **x** b', 'a **x** **y** b', [{ explain: 'e' }], ['x']).textN, 'a x y b', 'misaligned translation loses highlights instead of mismatching');
+assert.equal(tidyMarks('I’ll **I’ll try** it', '', [{ explain: 'e' }], ['I\'ll try']).marks[0].phrase, 'I’ll try');
+const nv = normalizeStory({ title: 'T', cast: [], text: 'Para one **fine** here. '.repeat(40) + '\n\n' + 'Another **whatever** one. '.repeat(10), marks: [{ tone: 'cool', explain: 'x' }, { tone: 'zzz', explain: 'y' }], glossary: [{ term: 'one', def: 'd' }, { term: '', def: 'x' }], words: [], quiz: [] }, parseInput({ ...input, style: 'novel', mode: 'night', words: ['fine'] }));
+assert.equal(nv.style, 'novel'); assert.equal(nv.mode, 'night'); assert.equal(nv.marks.length, 40, 'only marks containing the magic word survive'); assert.deepEqual(nv.pages, []); assert.equal(nv.glossary.length, 1);
+assert.match(buildPrompt(parseInput({ ...input, style: 'novel', mode: 'night' })).system, /MOONLIT MYSTERY[\s\S]*no violence/);
+assert.match(buildPrompt(parseInput({ ...input, style: 'picture' })).system, /PICTURE BOOK/);
 
 // normalisation
 const n = normalizeStory(goodModel, parseInput(input));

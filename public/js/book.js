@@ -3,9 +3,18 @@
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// the one place that decides page size, so callers can paginate text before the book exists
+export function computeLayout(vw, vh) {
+  const mode = vw >= 880 && vw / vh >= 1.3 ? 'spread' : 'single';
+  let pw, H;
+  if (mode === 'spread') { H = Math.min(vh, (vw * 0.97) / (2 * 0.76)); pw = H * 0.76; }
+  else { H = vh; pw = Math.min(vw, H * 0.82); }
+  return { mode, pw: Math.round(pw), H: Math.round(H) };
+}
+
 export class Book {
-  constructor(host, pages, { onTurn, onFlip } = {}) {
-    this.host = host; this.pages = pages.slice(); this.onTurn = onTurn || (() => {}); this.onFlip = onFlip || (() => {});
+  constructor(host, pages, { onTurn, onFlip, onLayout } = {}) {
+    this.onLayout = onLayout; this.host = host; this.pages = pages.slice(); this.onTurn = onTurn || (() => {}); this.onFlip = onFlip || (() => {});
     this.f = 0; this.mode = null; this.busy = 0; this.drag = null;
     this.el = document.createElement('div'); this.el.className = 'book'; host.appendChild(this.el);
     this.ro = new ResizeObserver(() => this.layout()); this.ro.observe(host);
@@ -26,17 +35,15 @@ export class Book {
 
   layout(force) {
     const vw = this.host.clientWidth, vh = this.host.clientHeight; if (!vw || !vh) return;
-    const mode = vw >= 880 && vw / vh >= 1.3 ? 'spread' : 'single';
-    let pw, H;
-    if (mode === 'spread') { H = Math.min(vh, (vw * 0.97) / (2 * 0.76)); pw = H * 0.76; }
-    else { H = vh; pw = Math.min(vw, H * 0.82); }
-    this.pw = Math.round(pw); this.H = Math.round(H);
+    const { mode, pw, H } = computeLayout(vw, vh);
+    this.pw = pw; this.H = H;
     if (mode !== this.mode || force) { const keep = this.mode ? this.current : 0; this.mode = mode; this.f = mode === 'spread' ? Math.ceil(keep / 2) : keep; this.build(); }
     const W = this.spread ? this.pw * 2 : this.pw;
     Object.assign(this.el.style, { width: W + 'px', height: this.H + 'px', '--pw': this.pw + 'px' });
     this.el.dataset.mode = mode;
     this.leaves.forEach((l) => { l.el.style.width = this.pw + 'px'; l.el.style.left = this.spread ? this.pw + 'px' : '0'; });
     this.settle();
+    this.onLayout?.({ mode, pw, H });
   }
 
   build() {

@@ -194,3 +194,67 @@ textarea { resize: vertical; }
 .story-page.dense .txt { font-size: clamp(13.5px, 3.75cqw, 18.5px); line-height: 1.58; }
 .story-page.dense .note { font-size: clamp(12px, 3.2cqw, 15.5px); }
 .story-page.dense .actor { font-size: clamp(28px, 9cqw, 56px); }
+
+/* ---------- automatic step numbers ---------- */
+#form { counter-reset: step; }
+#form fieldset { counter-increment: step; }
+#form fieldset .row2 fieldset, .row2 fieldset { counter-increment: step; }
+#form legend::before { content: counter(step); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #4a2380; color: var(--gold); font: 700 13px var(--ui); flex: none; }
+/* ---------- mood / style choice cards ---------- */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.duo button { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px 12px; border-radius: 14px; background: #fff9; border: 2px solid #e4cf9d; color: var(--ink); transition: transform .15s, box-shadow .2s; }
+.duo b { font: 700 .98rem var(--ui); } .duo small { font: .78rem/1.3 var(--serif); opacity: .75; }
+.duo button:hover { transform: translateY(-1px); }
+.duo button.on { background: linear-gradient(#fff4c4, #ffe08a); border-color: var(--gold2); box-shadow: 0 0 0 3px #f3a93a44, 0 0 14px #ffd36a88; }
+.duo button.on.night { background: linear-gradient(#3a2a8a, #1f1457); border-color: #8a6fe8; color: #f1e8ff; box-shadow: 0 0 0 3px #8a6fe855, 0 0 18px #7a55ff88; }
+@media (max-width: 460px) { .duo { grid-template-columns: 1fr; } }
+
+/* ---------- novel (text-only) pages ---------- */
+.page.novel { padding: 8cqh 9cqw 9cqh; }
+.page.novel .flow { flex: 1; min-height: 0; overflow: hidden; font-size: clamp(15px, 4.25cqw, 21px); line-height: 1.72; text-align: left; hyphens: auto; -webkit-hyphens: auto; }
+.page.novel .flow p { margin: 0 0 .85em; text-indent: 1.4em; }
+.page.novel .flow p.cont, .page.novel .flow p.drop { text-indent: 0; }
+.page.novel .flow p.drop::first-letter { font-family: var(--fancy); float: left; font-size: 3.2em; line-height: .82; padding: .06em .1em 0 0; color: #4a2380; text-shadow: 0 0 10px #ffd36a99; }
+.page.novel.measure { position: absolute; left: -99999px; top: 0; visibility: hidden; display: flex; flex-direction: column; pointer-events: none; }
+.gl { cursor: pointer; border-bottom: 2px dotted #b8851f; padding-bottom: 1px; transition: background .2s; border-radius: 3px; }
+.gl:hover, .gl.active { background: #ffe9a066; }
+.page.novel .pn { bottom: 3cqh; }
+.page.noart .body { justify-content: center; }
+.cast-row { font-size: clamp(26px, 8cqw, 46px); letter-spacing: .2em; margin: 1.4cqh 0; filter: drop-shadow(0 0 10px #ffd36a77); }
+.moon-orn { width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 2cqh; box-shadow: inset -16px -4px 0 0 #ffd36a; filter: drop-shadow(0 0 14px #ffd36a); }
+
+/* ---------- popover ---------- */
+.pop { position: fixed; z-index: 120; width: min(320px, calc(100vw - 20px)); padding: 12px 14px 12px; border-radius: 14px; font: 500 .92rem/1.45 var(--ui); color: var(--ink);
+  background: linear-gradient(#fffaf0, #f3e4bb); box-shadow: 0 0 0 2px #e9b24a, 0 0 0 5px #4a238066, 0 14px 40px #000a; animation: popin .18s ease-out; }
+@keyframes popin { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+.pop .ph { display: flex; gap: 8px; align-items: center; font: 700 .8rem var(--ui); text-transform: uppercase; letter-spacing: .06em; color: var(--nc, #6a4bb4); margin-bottom: 4px; }
+.pop .pw { font: 700 1.15rem var(--serif); margin: 0 0 4px; color: #4a2380; display: flex; align-items: center; gap: 6px; }
+.pop p { margin: 4px 0 0; } .pop .nat { font-style: italic; color: #4a2380; border-top: 1px dashed #d8c08a; padding-top: 6px; margin-top: 6px; }
+.pop .better { font-weight: 700; color: #2a6a3a; } .pop q { quotes: none; font-style: italic; } .pop q::before { content: '“'; } .pop q::after { content: '”'; }
+.pop .say.sm { margin-left: 4px; }
+.pop .x { position: absolute; top: 4px; right: 6px; font-size: 1.2rem; opacity: .5; padding: 4px 8px; }
+
+/* ---------- NIGHT (midnight paper) ---------- */
+body.night .page { color: #efe7ff; background: radial-gradient(120% 70% at 50% 0%, #34297e, transparent 70%), linear-gradient(#1c1658, #120d3c); }
+body.night .page.blank { background: linear-gradient(#17114a, #100b33); }
+body.night .page::after { mix-blend-mode: screen; opacity: .12; }
+body.night .face.front .page::before { background: linear-gradient(90deg, rgba(0, 0, 0, .45), transparent); }
+body.night .face.back .page::before { background: linear-gradient(270deg, rgba(0, 0, 0, .45), transparent); }
+body.night .page .pn, body.night .page .hint-turn { color: #cbb9ff; }
+body.night .h-fancy, body.night .bigword { color: #ffe08a; text-shadow: 0 0 18px #ffb43399; }
+body.night .orn-top { color: #e8c46a; }
+body.night .txt.first::first-letter, body.night .page.novel .flow p.drop::first-letter { color: #ffd36a; text-shadow: 0 0 14px #ffb433aa; }
+body.night .art { box-shadow: 0 0 0 2px #e9b24a99, 0 0 0 5px #7a55ff44, 0 6px 14px #0008; }
+body.night .note, body.night .senses li { background: #ffffff12; color: #efe7ff; }
+body.night .note .better, body.night .pop .better { color: #8de0a0; }
+body.night .tip, body.night .why { background: #ffd36a22; color: #ffeebb; }
+body.night .opt { background: #ffffff12; border-color: #7a66c8; color: #efe7ff; }
+body.night .opt.right { background: #1f5a34; border-color: #4ad07a; } body.night .opt.wrong { background: #6a2230; border-color: #ff6a80; }
+body.night .gl { border-bottom-color: #ffd36a; } body.night .gl:hover, body.night .gl.active { background: #ffd36a33; }
+body.night .shade { background: linear-gradient(90deg, rgba(0, 0, 0, .85), rgba(0, 0, 0, .1) 70%, rgba(180, 160, 255, .2)); }
+body.night .face.back .shade { background: linear-gradient(270deg, rgba(0, 0, 0, .85), rgba(0, 0, 0, .1) 70%, rgba(180, 160, 255, .2)); }
+body.night .book[data-mode=spread]::before { background: linear-gradient(135deg, #1a1050, #0a0626); box-shadow: inset 0 0 0 2px #c9a24a, 0 0 70px #5a3fd855; }
+body.night .btn-ghost { border-color: #ffd36a; color: #ffd36a; background: #ffffff10; }
+body.night .score { color: #efe7ff; }
+body.night .pop { color: #efe7ff; background: linear-gradient(#2a2170, #171048); box-shadow: 0 0 0 2px #c9a24a, 0 0 0 5px #7a55ff55, 0 14px 40px #000c; }
+body.night .pop .pw { color: #ffe08a; } body.night .pop .nat { color: #cbb9ff; border-color: #6a5aa8; }

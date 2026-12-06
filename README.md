@@ -6,6 +6,8 @@ and tones, with colour-coded notes (☀️ warm · ❄️ cold/reluctant · 💬
 summary page and a quiz. Read aloud with the 🔊 buttons.
 
 * **Bilingual**: pick the learner's language and every story is written in English *and* that language; a tab at the top flips the whole book (story, notes, meanings, tips, quiz explanations) instantly
+* **🌙 Night-mystery mode**: a gentle, gripping whodunit (clues, a red herring, a twist) with the magic words woven into the plot. Strict safety rules in the prompt: no violence, horror or death, cozy resolution. Pages switch to a dark "midnight paper" theme
+* **📖 Novel style** (no illustrations): one continuous text flowing across the pages like a real book, re-flowing to fit any screen. Tap a highlighted magic word for its tone and nuance, or a dotted-underline word for a definition (with a translation in the learner's language)
 * **Levels A1–C2 and three lengths** (6 / 8 / 10 pages, up to ~200 words a page). C1/C2 produce novel-style prose for advanced readers
 * Pages turn with a real 3D fold: flick/drag on touch or mouse, arrow keys, or the ‹ › buttons
 * Two-page spread on tablets/desktops, single page on phones (rotating keeps your place)
@@ -39,6 +41,7 @@ Only `/api/*` runs the Worker; the site itself is served from Cloudflare's CDN (
 * Identical requests are served from KV (free). "Another version" bumps a `variant` number so it is a new generation.
 * Soft per-visitor hourly limit (`HOURLY_LIMIT`), input length caps, `max output` cap. Add a Cloudflare rate-limiting rule on `/api/story` for hard protection.
 * Illustrations are procedural SVG chosen by name, not generated images; music is synthesised in the browser.
+* Novel-style stories use `GEMINI_MODEL_RICH` (default `gemini-3.5-flash`, a stronger writer, needed to reach 1,000+ words), falling back to the cheap model if it is busy or slow. Picture books use `GEMINI_MODEL` (Flash-Lite).
 * Switch provider with `AI_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` (model in `ANTHROPIC_MODEL`).
 
 ## Layout
@@ -51,6 +54,8 @@ Only `/api/*` runs the Worker; the site itself is served from Cloudflare's CDN (
 | `public/js/stars.js` | twinkling sky |
 | `public/js/app.js` | screens, form, page builders |
 | `public/js/sample.js` | hand-written sample story |
+| `public/js/novel.js` | tokenises, paginates and links the text-only novel style |
+| `public/js/sample-night.js` | a real AI-written night mystery (saved, so the sample is free) |
 | `public/js/tricky.js` | curated list of 29 nuance-trap words (teaser for the learner + hidden nuance note for the AI). Add more by appending to the list |
 | `src/worker.js` | `/api/story`: prompt, Gemini/Anthropic calls, validation, cache |
 | `tests/worker.test.mjs` | `npm test` (mocked AI) |

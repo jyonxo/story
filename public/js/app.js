@@ -1,8 +1,10 @@
 import { Sky } from './stars.js';
 import { Music } from './audio.js';
-import { Book } from './book.js';
+import { Book, computeLayout } from './book.js';
+import { tokenize, paginate, pageHtml } from './novel.js';
 import { scene } from './scenes.js';
 import { SAMPLE } from './sample.js';
+import { SAMPLE_NIGHT } from './sample-night.js';
 import { TRICKY, ALL_TRICKY, hintFor } from './tricky.js';
 import { generate, loadShelf, saveToShelf, removeFromShelf, esc, mark, plain, speak } from './story.js';
 
@@ -17,6 +19,8 @@ const CHARS = [
 const emojiOf = (kind) => (CHARS.find((c) => c[0] === kind) || [0, '✨'])[1];
 const THEMES = ['an enchanted forest', 'a moon castle', 'under the sea', 'a kingdom in the clouds', 'a dragon mountain', 'a crystal cave', 'a magic garden', 'a cozy village'];
 const LEVELS = [['A1', 'Beginner'], ['A2', 'Elementary'], ['B1', 'Intermediate'], ['B2', 'Upper-int.'], ['C1', 'Advanced'], ['C2', 'Novel reader']];
+const MODES = [['classic', '☀️ Fairy tale', 'Warm, magical and gentle'], ['night', '🌙 Night mystery', 'Clues, secrets and suspense. Gripping, never too dark']];
+const STYLES = [['picture', '🖼 Picture book', 'Illustrated pages, each with a teaching note'], ['novel', '📖 Novel', 'Text only, flowing like a real book. Tap words for meanings']];
 const LENGTHS = [['short', 'Short', '6 pages'], ['medium', 'Medium', '8 pages'], ['long', 'Long', '10 pages']];
 const LANGS = [['English', 'English (no translation)'], ['Spanish', 'Español'], ['Portuguese', 'Português'], ['French', 'Français'], ['German', 'Deutsch'], ['Italian', 'Italiano'], ['Russian', 'Русский'], ['Ukrainian', 'Українська'], ['Polish', 'Polski'], ['Turkish', 'Türkçe'], ['Arabic', 'العربية'], ['Hindi', 'हिन्दी'], ['Chinese', '中文'], ['Japanese', '日本語'], ['Korean', '한국어'], ['Vietnamese', 'Tiếng Việt'], ['Thai', 'ภาษาไทย'], ['Indonesian', 'Bahasa Indonesia'], ['Filipino', 'Filipino']];
 const LOAD_MSGS = ['The storyteller is waking up…', 'Sprinkling a little stardust…', 'Choosing the perfect words…', 'Asking the moon for ideas…', 'Dipping the quill in silver ink…', 'Painting the pictures…', 'Almost ready, turn the page soon…'];
@@ -36,7 +40,7 @@ function show(name) {
   cur = name;
   for (const s of screens) $('#' + s).classList.toggle('hidden', s !== name);
   $('#topbtns').classList.toggle('hidden', name === 'cover');
-  if (name !== 'reader') { $('#langtab').classList.add('hidden'); document.body.classList.remove('has-tab'); }
+  if (name !== 'reader') { $('#langtab').classList.add('hidden'); document.body.classList.remove('has-tab', 'night'); hidePop(); }
   $('#' + name).classList.add('enter'); setTimeout(() => $('#' + name).classList.remove('enter'), 700);
   if (name !== 'reader' && book) { book.destroy(); book = null; speechSynthesis?.cancel?.(); }
   if (name === 'setup' || name === 'shelf') $('#' + name + ' .parchment').scrollTop = 0;
@@ -52,7 +56,7 @@ $('#closed-book').addEventListener('click', async (e) => {
 });
 
 // ---------------- setup form ----------------
-const form = { chars: [], theme: THEMES[1], words: [], level: 'C1', length: 'medium', helpLang: 'English', ...prefs.form };
+const form = { chars: [], theme: THEMES[1], words: [], level: 'C1', length: 'medium', mode: 'classic', style: 'picture', styleTouched: false, helpLang: 'English', ...prefs.form };
 form.chars = (form.chars || []).filter((c) => CHARS.some((x) => x[0] === c.kind)).slice(0, 3);
 
 function renderChars() {
@@ -125,7 +129,7 @@ $('#wordbox').addEventListener('click', () => $('#wordinput').focus());
 $('#theme-custom').addEventListener('input', renderThemes);
 $('#levels').replaceChildren(...LEVELS.map(([k, label]) => {
   const b = el(`<button type="button" data-k="${k}"><b>${k}</b><small>${label}</small></button>`);
-  b.onclick = () => { form.level = k; sfx.tap(); syncLevels(); };
+  b.onclick = () => { form.level = k; if (!form.styleTouched) { form.style = k === 'C1' || k === 'C2' ? 'novel' : 'picture'; syncStyles(); } sfx.tap(); syncLevels(); };
   return b;
 }));
 const syncLevels = () => [...$('#levels').children].forEach((b) => b.classList.toggle('on', b.dataset.k === form.level));
@@ -134,12 +138,22 @@ $('#lengths').replaceChildren(...LENGTHS.map(([k, label, sub]) => {
   b.onclick = () => { form.length = k; sfx.tap(); syncLengths(); };
   return b;
 }));
-const syncLengths = () => [...$('#lengths').children].forEach((b) => b.classList.toggle('on', b.dataset.k === form.length));
+const duo = (box, list, key, onPick) => box.replaceChildren(...list.map(([k, title, sub]) => {
+  const b = el(`<button type="button" data-k="${k}" class="${k === 'night' ? 'night' : ''}"><b>${title}</b><small>${sub}</small></button>`);
+  b.onclick = () => { form[key] = k; onPick?.(); sfx.tap(); syncDuo(); };
+  return b;
+}));
+const syncDuo = () => { for (const [id, key] of [['#modes', 'mode'], ['#styles', 'style']]) [...$(id).children].forEach((b) => b.classList.toggle('on', b.dataset.k === form[key])); if (typeof syncLengths === 'function') try { syncLengths(); } catch {} };
+const syncStyles = syncDuo;
+duo($('#modes'), MODES, 'mode');
+duo($('#styles'), STYLES, 'style', () => { form.styleTouched = true; });
+const LEN_SUB = { picture: { short: '6 pages', medium: '8 pages', long: '10 pages' }, novel: { short: '~700 words', medium: '~1,300 words', long: '~2,000 words' } };
+const syncLengths = () => [...$('#lengths').children].forEach((b) => { b.classList.toggle('on', b.dataset.k === form.length); b.querySelector('small').textContent = LEN_SUB[form.style]?.[b.dataset.k] || ''; });
 $('#helplang').replaceChildren(...LANGS.map(([v, l]) => el(`<option value="${v}">${l}</option>`)));
 $('#helplang').onchange = (e) => { form.helpLang = e.target.value; };
 
 function initForm() {
-  renderChars(); renderThemes(); renderWords(); syncLevels(); syncLengths();
+  renderChars(); renderThemes(); renderWords(); syncLevels(); syncLengths(); syncDuo();
   $('#helplang').value = form.helpLang; $('#confusion').value = form.confusion || '';
   $('#shelf-count').textContent = loadShelf().length ? `(${loadShelf().length})` : '';
 }
@@ -153,16 +167,18 @@ $('#form').addEventListener('submit', async (e) => {
   form.confusion = $('#confusion').value.trim();
   const theme = $('#theme-custom').value.trim() || form.theme;
   prefs.form = { ...form, words: [] }; savePrefs();
-  await write({ characters: form.chars, theme, words: form.words, hints: form.words.map(hintFor).filter(Boolean), level: form.level, length: form.length, helpLang: form.helpLang, confusion: form.confusion, variant: 0 });
+  await write({ characters: form.chars, theme, words: form.words, hints: form.words.map(hintFor).filter(Boolean), level: form.level, length: form.length, mode: form.mode, style: form.style, helpLang: form.helpLang, confusion: form.confusion, variant: 0 });
 });
 $('#btn-sample').onclick = () => openStory(SAMPLE);
+$('#btn-sample2').onclick = () => openStory(SAMPLE_NIGHT);
 $('#btn-shelf').onclick = () => { renderShelf(); show('shelf'); };
 $('#shelf-back').onclick = () => show('setup');
 
 async function write(params) {
   show('loading'); sky.burst(innerWidth / 2, innerHeight / 2, 40); music.setMood('mystery'); music.magic();
+  const slow = params.style === 'novel' || params.length === 'long' || params.helpLang !== 'English';
   let i = 0; const msg = $('#load-msg'); msg.textContent = LOAD_MSGS[0];
-  const t = setInterval(() => { msg.textContent = LOAD_MSGS[++i % LOAD_MSGS.length]; }, 2600);
+  const t = setInterval(() => { msg.textContent = LOAD_MSGS[++i % LOAD_MSGS.length]; if (slow && i === 4) toast('Rich stories take up to a minute ✨'); }, 2600);
   try {
     const story = await generate(params); story.params = params;
     saveToShelf(story); initForm();
@@ -177,7 +193,7 @@ function renderShelf() {
   const list = loadShelf(), box = $('#shelf-list');
   if (!list.length) { box.innerHTML = '<p class="empty">Your bookshelf is empty. Stories you make are saved here, so you can read them again for free.</p>'; return; }
   box.replaceChildren(...list.map((s) => {
-    const row = el(`<div class="book-row"><button class="open"><span class="e">${(s.cast || []).map((c) => emojiOf(c.kind)).join('')}</span><span><b>${esc(s.title)}</b><small>${esc((s.magicWords || []).join(', '))} · ${esc(s.level || '')} · ${new Date(s.saved || Date.now()).toLocaleDateString()}</small></span></button><button class="del" aria-label="Delete ${esc(s.title)}">🗑</button></div>`);
+    const row = el(`<div class="book-row"><button class="open"><span class="e">${s.mode === 'night' ? '🌙' : ''}${(s.cast || []).map((c) => emojiOf(c.kind)).join('')}</span><span><b>${esc(s.title)}</b><small>${esc((s.magicWords || []).join(', '))} · ${esc(s.level || '')} · ${new Date(s.saved || Date.now()).toLocaleDateString()}</small></span></button><button class="del" aria-label="Delete ${esc(s.title)}">🗑</button></div>`);
     row.querySelector('.open').onclick = () => openStory(s);
     row.querySelector('.del').onclick = () => { removeFromShelf(s.id); renderShelf(); initForm(); };
     return row;
@@ -193,17 +209,19 @@ let view = 'en', refreshers = [];
 const T = (en, n) => (view === 'n' && n ? n : en);
 const reg = (node, fn) => { fn(); refreshers.push(fn); return node; };
 
+const tm = (story, t) => (story.mode === 'night' && (t === 'day' || t === 'dawn') ? 'dusk' : t);
 function titlePage(story) {
-  const p0 = story.pages[0];
-  const node = el(`<div class="page title-page"><div class="art tall">${scene(p0.scene, p0.time, 7)}${actors(story, (p0.chars?.length ? p0.chars : story.cast.map((_, i) => i)))}</div>
-    <div class="body center"><div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big"></h2>
+  const p0 = story.pages[0] || {};
+  const novel = story.style === 'novel';
+  const node = el(`<div class="page title-page${novel ? ' noart' : ''}">${novel ? '' : `<div class="art tall">${scene(p0.scene, tm(story, p0.time), 7)}${actors(story, (p0.chars?.length ? p0.chars : story.cast.map((_, i) => i)))}</div>`}
+    <div class="body center">${novel ? (story.mode === 'night' ? '<div class="moon-orn"></div>' : '') : ''}<div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big"></h2>${novel ? `<div class="cast-row">${story.cast.map((c) => emojiOf(c.kind)).join(' ')}</div>` : ''}
     <p class="by">A story to learn <b>${esc((story.magicWords || []).join(' · '))}</b></p>
     <p class="hint-turn">Swipe the page, or tap › to turn it</p></div></div>`);
   return reg(node, () => { node.querySelector('h2').textContent = T(story.title, story.titleN); });
 }
 function storyPage(story, p, n) {
   const tone = p.note?.tone || 'neutral';
-  const node = el(`<div class="page story-page${(p.text || '').length > 420 ? ' dense' : ''}" data-mood="${p.mood}"><div class="art">${scene(p.scene, p.time, n * 13 + 3)}${actors(story, p.chars?.length ? p.chars : [0])}</div>
+  const node = el(`<div class="page story-page${(p.text || '').length > 420 ? ' dense' : ''}" data-mood="${p.mood}"><div class="art">${scene(p.scene, tm(story, p.time), n * 13 + 3)}${actors(story, p.chars?.length ? p.chars : [0])}</div>
     <div class="body"><p class="txt${n === 1 ? ' first' : ''}"></p><div class="slot"></div></div>
     <button class="say read" aria-label="Read the page aloud in English" title="Listen (English)">🔊</button>${pageNum(n + 1)}</div>`);
   const txt = node.querySelector('.txt'), slot = node.querySelector('.slot');
@@ -242,7 +260,7 @@ function quizPage(q, qi, total, n, score) {
   return reg(node, () => { if (verdict) why.textContent = verdict + T(q.why, q.whyN); });
 }
 function endPage(story, n, getScore) {
-  const node = el(`<div class="page end-page"><div class="art">${scene('sky', 'night', 21)}</div><div class="body center"><div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big">The End</h2>
+  const node = el(`<div class="page end-page${story.style === 'novel' ? ' noart' : ''}">${story.style === 'novel' ? '' : `<div class="art">${scene('sky', 'night', 21)}</div>`}<div class="body center"><div class="orn-top">✦ ❦ ✦</div><h2 class="h-fancy big">The End</h2>
     <p class="score"></p><div class="end-btns"><button class="btn-gold sm" data-a="again">📖 Read again</button>${story.params ? '<button class="btn-ghost" data-a="another">🔄 Another version</button>' : ''}<button class="btn-ghost" data-a="new">✨ New story</button></div></div>${pageNum(n + 1)}</div>`);
   node.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
@@ -261,6 +279,8 @@ function setView(v) {
 function openStory(story) {
   current = story; refreshers = []; view = 'en';
   show('reader');
+  document.body.classList.toggle('night', story.mode === 'night');
+  if (story.style === 'novel') return openNovel(story);
   let right = 0, answered = 0; const total = story.quiz?.length || 0;
   const score = (ok) => { answered++; if (ok) right++; end.refresh(); };
   const end = endPage(story, 0, () => [right, answered]);
@@ -293,6 +313,109 @@ function openStory(story) {
 $('#prev').onclick = () => book?.prev();
 $('#next').onclick = () => book?.next();
 
+// ---------------- novel reader (text only, tappable words) ----------------
+const pop = $('#pop');
+let popFor = null;
+function hidePop() { pop.classList.add('hidden'); popFor?.classList?.remove('active'); popFor = null; }
+function showPop(target, html) {
+  popFor?.classList?.remove('active'); popFor = target; target.classList.add('active');
+  pop.innerHTML = html + '<button class="x" aria-label="Close">×</button>';
+  pop.classList.remove('hidden');
+  const r = target.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight, m = 10;
+  let x = Math.min(Math.max(m, r.left + r.width / 2 - pw / 2), innerWidth - pw - m);
+  let y = r.bottom + 10; if (y + ph > innerHeight - m) y = Math.max(m, r.top - ph - 10);
+  pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  pop.querySelector('.x').onclick = hidePop;
+  pop.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
+}
+addEventListener('pointerdown', (e) => { if (!pop.classList.contains('hidden') && !e.target.closest('#pop,.kw,.gl')) hidePop(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hidePop(); });
+const sayBtn = (t) => `<button class="say sm" data-say="${esc(t)}" aria-label="Listen">🔊</button>`;
+
+function markPop(story, el) {
+  const m = story.marks?.[+el.dataset.m], tone = m?.tone || 'neutral';
+  const phrase = (el.closest('.flow') && collectPhrase(el)) || el.textContent.trim();
+  showPop(el, `<div class="ph tone-${tone}"><span class="ni">${TONE_ICON[tone]}</span>${TONE_LABEL[tone]}</div>
+    <p class="pw">${esc(phrase)} ${view === 'en' ? sayBtn(phrase) : ''}</p>
+    ${m?.explain ? `<p>${esc(T(m.explain, m.explainN))}</p>${m.better ? `<p class="better">Try: <q>${esc(m.better)}</q> ${sayBtn(m.better)}</p>` : ''}` : ''}`);
+}
+// the whole marked phrase = all adjacent <mark>s with the same data-m
+function collectPhrase(el) {
+  const id = el.dataset.m, flow = el.closest('.flow');
+  return [...flow.querySelectorAll(`mark[data-m="${id}"]`)].map((x) => x.textContent.trim()).join(' ');
+}
+function glossPop(story, el) {
+  const g = story.glossary?.[+el.dataset.g]; if (!g) return;
+  showPop(el, `<p class="pw">${esc(g.term)} ${sayBtn(g.term)}</p><p>${esc(g.def)}</p>${g.defN ? `<p class="nat">${esc(g.defN)}</p>` : ''}`);
+}
+
+function openNovel(story) {
+  const bi = !!story.bilingual, host = $('#bookwrap');
+  const lt = $('#langtab'); lt.classList.toggle('hidden', !bi); document.body.classList.toggle('has-tab', bi);
+  let right = 0, answered = 0; const total = story.quiz?.length || 0;
+  const score = (ok) => { answered++; if (ok) right++; end.refresh(); };
+  const end = endPage(story, 0, () => [right, answered]);
+  const title = titlePage(story);
+  const words = (story.words || []).map((w) => wordPage(w, 0));
+  const quizzes = (story.quiz || []).map((q, i) => quizPage(q, i, total, 0, score));
+  let tokens = [], ranges = [], pages = [], sig = '', nStory = 0, building = false, popTimer;
+
+  const moodAt = (i) => {
+    if (i === 0) return story.mode === 'night' ? 'mystery' : 'wonder';
+    if (i > nStory) return 'tender';
+    const f = (i - 1) / Math.max(1, nStory);
+    return story.mode === 'night' ? (f < 0.55 ? 'mystery' : f < 0.8 ? 'adventure' : 'tender') : (f < 0.25 ? 'wonder' : f < 0.75 ? 'adventure' : 'tender');
+  };
+  const upd = (i) => {
+    const n = pages.length, spread = book.spread;
+    $('#pg').textContent = spread && i > 0 ? `${i} – ${Math.min(n, i + 1)} / ${n}` : `${i + 1} / ${n}`;
+    $('#prev').disabled = book.f === 0; $('#next').disabled = spread ? book.f >= book.count : book.f >= book.count - 1;
+    music.setMood(moodAt(i));
+  };
+  const flowPage = (a, b, num) => {
+    const node = el(`<div class="page novel"><div class="flow">${pageHtml(tokens, a, b, a === 0)}</div><span class="pn">${num}</span></div>`);
+    const click = (e) => { const k = e.target.closest('.kw,.gl'); if (!k) return; sky.burst(...(([r]) => [r.left + r.width / 2, r.top, 10])([k.getBoundingClientRect()])); music.tap(); k.classList.contains('kw') ? markPop(story, k) : glossPop(story, k); };
+    node.addEventListener('click', click);
+    node.addEventListener('keydown', (e) => { if (e.key === 'Enter') click(e); });
+    return node;
+  };
+  // paginate for the current page size + language, then (re)create the book at an anchor
+  const build = (anchor) => {
+    building = true; hidePop();
+    const { pw, H, mode } = computeLayout(host.clientWidth, host.clientHeight);
+    sig = `${mode}-${pw}-${H}`;
+    tokens = tokenize(story, view); ranges = paginate(tokens, pw, H, host);
+    const storyNodes = ranges.map(([a, b], i) => flowPage(a, b, 0));
+    nStory = storyNodes.length;
+    pages = [title, ...storyNodes, ...words, ...quizzes, end];
+    pages.forEach((n, i) => { const pn = n.querySelector('.pn'); if (pn) pn.textContent = i + 1; });
+    book?.destroy();
+    book = new Book(host, pages, { onTurn: upd, onFlip: () => { hidePop(); sfx.turn(); const r = host.getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top + r.height / 2, 14); }, onLayout: (l) => { if (!building && `${l.mode}-${l.pw}-${l.H}` !== sig) { clearTimeout(popTimer); popTimer = setTimeout(() => build(anchorNow()), 220); } } });
+    building = false;
+    let idx = 0;
+    if (anchor?.frac != null) { const t = Math.floor(anchor.frac * tokens.length); idx = 1 + Math.max(0, ranges.findIndex(([a, b]) => t >= a && t < b)); }
+    else if (anchor?.fromEnd != null) idx = Math.max(0, pages.length - anchor.fromEnd);
+    else if (anchor?.idx != null) idx = anchor.idx;
+    book.goTo(idx, true); upd(book.current);
+  };
+  // where is the reader now? (position in the story as a fraction, so it survives re-flowing)
+  const anchorNow = () => {
+    if (!book) return null; const i = book.current, nOld = ranges.length;
+    if (i >= 1 && i <= nOld) return { frac: ranges[i - 1][0] / Math.max(1, tokens.length) };
+    return i === 0 ? { idx: 0 } : { fromEnd: pages.length - i };
+  };
+  refreshers.push(() => { const a = anchorNow(); build(a); });          // the language tab re-flows the text
+  if (bi) {
+    const nativeName = (LANGS.find((l) => l[0] === story.helpLang) || [0, story.helpLang])[1];
+    lt.replaceChildren(...[['en', 'English'], ['n', nativeName]].map(([l, label]) => { const b = el(`<button type="button" role="tab" data-l="${l}">${esc(label)}</button>`); b.onclick = () => { if (view !== l) setView(l); }; return b; }));
+    [...lt.children][0].classList.add('on');
+  }
+  const start = () => { build({ idx: 0 }); music.setMood(story.mode === 'night' ? 'mystery' : 'wonder'); if (!localStorage.getItem('ouw.tipped')) { toast('Swipe to turn the page. Tap a highlighted word ✨'); localStorage.setItem('ouw.tipped', '1'); } };
+  const fonts = document.fonts?.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
+  book?.destroy(); book = null;
+  fonts.then(start);
+}
+
 // ---------------- chrome ----------------
 $('#btn-home').onclick = () => { if (cur === 'reader' || cur === 'shelf') { show('setup'); initForm(); } else show('setup'); };
 const syncMusicBtn = () => { $('#btn-music').setAttribute('aria-pressed', music.on); $('#btn-music').classList.toggle('off', !music.on); };
@@ -303,4 +426,4 @@ let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.clas
 addEventListener('pointerdown', (e) => { if (e.target.closest('button,.card,.chip')) sky.burst(e.clientX, e.clientY, 8); });
 if ('serviceWorker' in navigator && 0) navigator.serviceWorker.register('sw.js');
 if (location.hash === '#sample') { $('#closed-book').click(); setTimeout(() => openStory(SAMPLE), 1800); }
-window.__ouw = { openStory, SAMPLE, get book() { return book; }, show };
+window.__ouw = { openStory, SAMPLE, SAMPLE_NIGHT, get book() { return book; }, show };

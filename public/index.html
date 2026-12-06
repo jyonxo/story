@@ -44,19 +44,24 @@
       <p class="lede">Choose who is in your tale, where it happens, and the English words you want to understand deeply.</p>
 
       <fieldset>
-        <legend><b>1</b> Who is in the story? <small>(pick up to 3)</small></legend>
+        <legend>Who is in the story? <small>(pick up to 3)</small></legend>
         <div id="chars" class="grid chars"></div>
         <div id="names" class="names"></div>
       </fieldset>
 
       <fieldset>
-        <legend><b>2</b> Where does it happen?</legend>
+        <legend>Where does it happen?</legend>
         <div id="themes" class="chips"></div>
         <input id="theme-custom" type="text" maxlength="60" placeholder="…or type your own place" aria-label="Custom place">
       </fieldset>
 
       <fieldset>
-        <legend><b>3</b> Magic words <small>(1 to 3 words or phrases)</small></legend>
+        <legend>What kind of story?</legend>
+        <div id="modes" class="duo"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Magic words <small>(1 to 3 words or phrases)</small></legend>
         <div id="wordbox" class="wordbox"><span id="wordchips"></span><input id="wordinput" type="text" maxlength="40" placeholder="e.g. interesting" aria-label="Add a magic word"></div>
         <small class="hint">Type your own and press Enter, or pick from the tricky words below.</small>
         <details id="tricky" class="tricky">
@@ -67,28 +72,34 @@
       </fieldset>
 
       <fieldset>
-        <legend><b>4</b> Anything confusing? <small>(optional)</small></legend>
+        <legend>Anything confusing? <small>(optional)</small></legend>
         <textarea id="confusion" rows="2" maxlength="280" placeholder="e.g. I said “That’s interesting” and my friend thought I didn’t like her cake…"></textarea>
       </fieldset>
 
       <fieldset>
-        <legend><b>5</b> Your English level <small>(C1/C2 = novel-style prose)</small></legend>
+        <legend>Your English level <small>(C1/C2 = novel-style prose)</small></legend>
         <div id="levels" class="seg six"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Reading style</legend>
+        <div id="styles" class="duo"></div>
       </fieldset>
       <div class="row2">
         <fieldset>
-          <legend><b>6</b> Story length</legend>
+          <legend>Story length</legend>
           <div id="lengths" class="seg three"></div>
         </fieldset>
         <fieldset>
-          <legend><b>7</b> Show a translation in</legend>
+          <legend>Show a translation in</legend>
           <select id="helplang" aria-label="Language for the translated version"></select>
         </fieldset>
       </div>
 
       <button id="go" class="btn-gold" type="submit">✨ Write my story ✨</button>
       <div class="alt">
-        <button type="button" id="btn-sample" class="btn-link">Read the sample story</button>
+        <button type="button" id="btn-sample" class="btn-link">Fairy-tale sample</button>
+        <span>·</span>
+        <button type="button" id="btn-sample2" class="btn-link">🌙 Night-mystery sample</button>
         <span>·</span>
         <button type="button" id="btn-shelf" class="btn-link">My bookshelf <span id="shelf-count"></span></button>
       </div>
@@ -123,6 +134,7 @@
     <button id="btn-home" aria-label="Home" title="New story">⌂</button>
     <button id="btn-music" aria-label="Music" title="Music on/off" aria-pressed="true">♪</button>
   </div>
+  <div id="pop" class="pop hidden" role="dialog"></div>
   <div id="toast" class="toast" role="status"></div>
 </main>
 <script type="module" src="js/app.js"></script>
