@@ -242,7 +242,7 @@ export class Book {
       if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.2) { if (Math.abs(dy) > 14) this.drag = null; return; }
       const dir = dx < 0 ? 1 : -1;
       if ((this.spread && ((dir > 0 && d.left) || (dir < 0 && !d.left))) || (dir > 0 ? this.f >= this.count - (this.spread ? 0 : 1) : this.f <= 0)) { this.drag = null; return; }
-      d.dir = dir; d.j = dir > 0 ? this.f : this.f - 1; d.started = true; this._swiped = true; this.onFlip(dir);
+      d.dir = dir; d.j = dir > 0 ? this.f : this.f - 1; d.started = true; d.x0 = e.clientX - Math.sign(dx) * 2; this._swiped = true; this.onFlip(dir);
       d.cv = this.startCurl(d.j, dir, dir > 0 ? 0 : 1);
       // material point under the finger, measured from the spine; the finger's travel maps 1:1 where there is room
       const spineClient = d.r.left + d.cv.spineX, s0 = Math.abs(d.x0 - spineClient);
@@ -252,10 +252,11 @@ export class Book {
       try { this.el.setPointerCapture(e.pointerId); } catch {}
     }
     const cv = d.cv; if (this.cv !== cv) return;
-    const q = clamp((d.dir > 0 ? -dx : dx) / d.T, 0, 1), target = d.dir > 0 ? d.u0 - q * 2 * d.u0 : -d.u0 + q * 2 * d.u0;
-    let lo = 0, hi = 1;
-    for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; if (this.posOf(cv, d.u0, m) > target) lo = m; else hi = m; }
-    const p = (lo + hi) / 2, now = performance.now();
+    // the sheet's angle follows the finger's travel directly (no tip-position solving, which made it leap on the first move);
+    // starts gently, then turns more gradually as it nears the far side
+    const q = clamp((d.dir > 0 ? d.x0 - e.clientX : e.clientX - d.x0) / d.T, 0, 1), now = performance.now();
+    const t = 0.55 * q + 0.45 * q * q * (3 - 2 * q), goal = d.dir > 0 ? t : 1 - t;
+    const p = d.seen ? d.p + (goal - d.p) * 0.55 : goal;     // light smoothing so coalesced events never jump
     d.v = d.seen ? ((q - d.lq) / Math.max(8, now - d.lt)) * 1000 * 0.5 + d.v * 0.5 : 0; d.seen = true; d.lq = q; d.q = q; d.lt = now; d.p = p;
     this.setCurl(cv, p, clamp(dy / this.H, -0.5, 0.5) * 8);
     e.preventDefault();
