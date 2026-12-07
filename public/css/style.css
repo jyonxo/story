@@ -91,7 +91,7 @@ textarea { resize: vertical; }
 #reader { display: block; }
 #bookwrap { position: absolute; left: 0; right: 0; top: calc(54px + var(--safe-t)); bottom: calc(52px + var(--safe-b)); display: grid; place-items: center; }
 @media (max-width: 879px) { #bookwrap { top: calc(46px + var(--safe-t)); left: 6px; right: 6px; } }
-.book { --glass: .68; position: relative; perspective: 2000px; perspective-origin: 50% 40%; touch-action: pan-y; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 26px 34px rgba(0, 0, 0, .55)); }
+.book { --glass: .75; position: relative; perspective: 2000px; perspective-origin: 50% 40%; touch-action: pan-y; user-select: none; -webkit-user-select: none; filter: drop-shadow(0 26px 34px rgba(0, 0, 0, .55)); }
 .book[data-mode=spread]::before { content: ''; position: absolute; inset: -9px -12px; border-radius: 14px; background: linear-gradient(135deg, #4a2380, #2a1155); box-shadow: inset 0 0 0 2px #f1cb74, 0 0 60px #7a45d855; }
 .book[data-mode=spread]::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: linear-gradient(90deg, #0004, #fff3, #0004); z-index: 600; pointer-events: none; }
 /* page curl: nested strips that bend, with the page's own text on both sides */
@@ -275,4 +275,4 @@ body.night .btn-ghost { border-color: #ffd36a; color: #ffd36a; background: #ffff
 body.night .score { color: #efe7ff; }
 body.night .pop { color: #efe7ff; background: linear-gradient(#2a2170, #171048); box-shadow: 0 0 0 2px #c9a24a, 0 0 0 5px #7a55ff55, 0 14px 40px #000c; }
 body.night .pop .pw { color: #ffe08a; } body.night .pop .nat { color: #cbb9ff; border-color: #6a5aa8; }
-body.night .book { --glass: .56; }
+body.night .book { --glass: .75; }
