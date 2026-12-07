@@ -1,6 +1,7 @@
 import { Sky } from './stars.js';
 import { Music } from './audio.js';
 import { Book, computeLayout } from './book.js';
+import { openCover } from './cover.js';
 import { tokenize, paginate, pageHtml } from './novel.js';
 import { scene } from './scenes.js';
 import { SAMPLE } from './sample.js';
@@ -48,11 +49,15 @@ function show(name) {
 
 // ---------------- cover ----------------
 $('#closed-book').addEventListener('click', async (e) => {
-  const b = $('#closed-book'); if (b.classList.contains('opening')) return;
-  b.classList.add('opening');
+  const b = $('#closed-book'); if (b.classList.contains('opening') || b.dataset.busy) return; b.dataset.busy = '1';
   const r = b.getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top + r.height / 2, 60);
   await music.start(); music.magic();
-  setTimeout(() => show('setup'), 1500);
+  const cover = $('#cover');
+  openCover(b, {
+    // the setup page appears under the fading book while it is still zooming
+    onReveal: () => { show('setup'); cover.classList.remove('hidden'); Object.assign(cover.style, { zIndex: 5, pointerEvents: 'none' }); },
+    onDone: () => { cover.classList.add('hidden'); cover.style.zIndex = cover.style.pointerEvents = ''; delete b.dataset.busy; },
+  });
 });
 
 // ---------------- setup form ----------------

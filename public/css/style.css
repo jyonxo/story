@@ -95,7 +95,7 @@ textarea { resize: vertical; }
 .book[data-mode=spread]::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: linear-gradient(90deg, #0004, #fff3, #0004); z-index: 600; pointer-events: none; }
 /* page curl: nested strips that bend, with the page's own text on both sides */
 .curl { position: absolute; top: 0; z-index: 500; pointer-events: none; transform-origin: 0 50%; transform-style: preserve-3d; }
-.strip { position: absolute; top: 0; left: 0; height: 100%; transform-origin: 0 50%; will-change: transform; }
+.strip { position: absolute; top: 0; left: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; will-change: transform; }
 .curl .face { border-radius: 0 !important; }
 .curl .page, .curl .page * { animation: none !important; }
 .curl .face.front .page::before, .curl .face.back .page::before { display: block; }

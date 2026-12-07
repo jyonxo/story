@@ -127,7 +127,7 @@ export class Book {
     const clone = (src, left, ghost) => {
       const c = src.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
       Object.assign(c.style, { inset: 'auto', top: '0', left: left + 'px', width: pw + 'px', height: this.H + 'px', pointerEvents: 'none' });
-      if (ghost) { c.style.transform = 'scaleX(-1)'; c.style.opacity = '.14'; c.style.background = 'none'; }
+      if (ghost) { c.style.transform = 'scaleX(-1)'; c.style.opacity = '.3'; c.style.background = 'none'; }
       return c;
     };
     const root = document.createElement('div'); root.className = 'curl'; Object.assign(root.style, { left: spineX + 'px', width: pw + 'px', height: H + 'px' });
