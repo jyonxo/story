@@ -79,7 +79,10 @@ export class Book {
   }
   updateVis() {
     this.leaves.forEach((l, j) => {
-      const near = j >= this.f - 2 && j <= this.f + 1;
+      // at rest only the visible page(s) are shown (the paper is translucent, so hidden leaves must not shine through);
+      // while a page turns, the neighbours underneath are needed too
+      const rest = j === this.f || (this.spread && j === this.f - 1), moving = this.cv || this.leaves.some((x) => x.busy);
+      const near = moving ? j >= this.f - 2 && j <= this.f + 1 : rest;
       l.el.style.visibility = !(this.cv && this.cv.j === j) && near && (l.busy || this.spread || l.a > -179.5) ? 'visible' : 'hidden';
       l.el.style.zIndex = l.busy ? 500 : l.a < -90 ? j + 1 : this.leaves.length - j + 1;
     });
