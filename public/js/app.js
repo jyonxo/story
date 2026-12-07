@@ -52,11 +52,15 @@ $('#closed-book').addEventListener('click', async (e) => {
   const b = $('#closed-book'); if (b.classList.contains('opening') || b.dataset.busy) return; b.dataset.busy = '1';
   const r = b.getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top + r.height / 2, 60);
   await music.start(); music.magic();
-  const cover = $('#cover');
+  const hint = document.querySelector('.tap-hint'); if (hint) { hint.style.transition = 'opacity .3s'; hint.style.opacity = '0'; }
+  const cover = $('#cover'), setup = $('#setup');
+  // build the setup page now, invisibly under the cover, so its layout cost is not paid in the middle of the animation
+  show('setup'); setup.classList.remove('enter'); setup.style.opacity = '0';
+  cover.classList.remove('hidden'); Object.assign(cover.style, { zIndex: 5, pointerEvents: 'none' });
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   openCover(b, {
-    // the setup page appears under the fading book while it is still zooming
-    onReveal: () => { show('setup'); cover.classList.remove('hidden'); Object.assign(cover.style, { zIndex: 5, pointerEvents: 'none' }); },
-    onDone: () => { cover.classList.add('hidden'); cover.style.zIndex = cover.style.pointerEvents = ''; delete b.dataset.busy; },
+    onReveal: () => { setup.style.transition = 'opacity .55s ease'; setup.style.opacity = '1'; },
+    onDone: () => { cover.classList.add('hidden'); cover.style.zIndex = cover.style.pointerEvents = ''; if (hint) hint.style.opacity = ''; setup.style.transition = setup.style.opacity = ''; delete b.dataset.busy; },
   });
 });
 
