@@ -111,7 +111,9 @@ export class Book {
       requestAnimationFrame(step);
     });
   }
-  phi(cv, i, p) { const L = 0.32 * Math.sin(Math.PI * p), t = i / (cv.N - 1); return -180 * Math.max(0, p - L * (1 - t)); }
+  // a real page curl: flat up to the fold, rolled round a cylinder (radius R), then lying back over the flat part
+  fold(p) { const L = this.pw; return { c: L * (1 - p), R: Math.max(L * 0.004, L * 0.15 * Math.min(1, (1 - p) / 0.3)) }; }
+  phi(cv, i, p) { const { c, R } = this.fold(p); return -180 * clamp(((i + 0.5) * cv.w - c) / (R * Math.PI), 0, 1); }
   // horizontal distance from the spine of the material point u along the sheet (positive = right of the spine)
   posOf(cv, u, p) {
     let x = 0, d = 0;
@@ -120,12 +122,12 @@ export class Book {
   }
   startCurl(j, dir, p0) {
     const t0 = performance.now(), l = this.leaves[j], pw = this.pw, H = this.H;
-    const N = clamp(Math.round(pw / (this.spread ? 30 : 38)), 8, this.nMax || 16), w = pw / N, spineX = this.spread ? pw : 0;
+    const N = clamp(Math.round(pw / (this.spread ? 22 : 24)), 12, this.nMax || 26), w = pw / N, spineX = this.spread ? pw : 0;
     const frontPage = l.front.querySelector(':scope > .page'), backPage = l.back.querySelector(':scope > .page');
     const clone = (src, left, ghost) => {
       const c = src.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
       Object.assign(c.style, { inset: 'auto', top: '0', left: left + 'px', width: pw + 'px', height: this.H + 'px', pointerEvents: 'none' });
-      if (ghost) { c.style.transform = 'scaleX(-1)'; c.style.opacity = '.2'; c.style.background = 'none'; }
+      if (ghost) { c.style.transform = 'scaleX(-1)'; c.style.opacity = '.14'; c.style.background = 'none'; }
       return c;
     };
     const root = document.createElement('div'); root.className = 'curl'; Object.assign(root.style, { left: spineX + 'px', width: pw + 'px', height: H + 'px' });
@@ -143,10 +145,11 @@ export class Book {
       s.append(sf, sb); root.append(s); strips.push(s); fo.push(a); bo.push(b);
     }
     const cast = document.createElement('i'); cast.className = 'cast'; cast.style.height = H + 'px';
-    this.el.append(cast, root);
-    const cv = { j, dir, N, w, strips, fo, bo, root, cast, spineX, p: p0, tilt: 0 };
+    const cast2 = document.createElement('i'); cast2.className = 'cast lt'; cast2.style.height = H + 'px';
+    this.el.append(cast, cast2, root);
+    const cv = { j, dir, N, w, strips, fo, bo, root, cast, cast2, spineX, p: p0, tilt: 0 };
     this.cv = cv; l.busy = 1; this.updateVis(); this.setCurl(cv, p0);
-    const ms = performance.now() - t0; if (ms > 300 && (this.nMax || 16) > 8) this.nMax = 8;
+    const ms = performance.now() - t0; if (ms > 300 && (this.nMax || 26) > 14) this.nMax = 14;
     return cv;
   }
   setCurl(cv, p, tilt = 0) {
@@ -157,22 +160,23 @@ export class Book {
       // a light from the upper left: front faces catch it by cos, back faces by the mirrored normal; only opacity changes per frame
       const rel = c >= 0 ? (-0.5 * sn + 0.8 * c) / 0.8 : (0.5 * sn - 0.8 * c) / 0.8;
       const on = c >= 0 ? cv.fo[i] : cv.bo[i];
-      on[0].style.opacity = rel < 1 ? clamp((1 - rel) * 0.5, 0, 0.45).toFixed(2) : '0'; on[1].style.opacity = rel > 1 ? clamp((rel - 1) * 0.8, 0, 0.3).toFixed(2) : '0';
+      on[0].style.opacity = rel < 1 ? clamp((1 - rel) * 0.5, 0, 0.45).toFixed(2) : '0'; on[1].style.opacity = rel > 1 ? clamp((rel - 1) * 0.5, 0, 0.18).toFixed(2) : '0';
       x += cv.w * c; z -= cv.w * sn;
     }
     cv.root.style.transform = tilt ? `rotateX(${(tilt * s).toFixed(2)}deg)` : '';
     // shadow the sheet casts on the page underneath
-    const sw = this.pw * (0.1 + 0.28 * s);
-    if (!this.spread && x < 0) cv.cast.style.display = 'none';
-    else {
-      cv.cast.style.display = ''; cv.cast.classList.toggle('lt', x < 0);
-      cv.cast.style.left = (cv.spineX + (x >= 0 ? x : x - sw)) + 'px'; cv.cast.style.width = sw + 'px'; cv.cast.style.opacity = String(Math.pow(s, 0.6) * 0.9);
-    }
+    // shadows: the roll shades the page it uncovers; the back lying over the page shades what is under its edge
+    const { c, R } = this.fold(p), sw = this.pw * (0.12 + 0.14 * Math.min(1, R / (this.pw * 0.15))), on = Math.min(1, p * 8) * Math.min(1, (1 - p) * 6);
+    cv.cast.style.display = ''; cv.cast.classList.remove('lt');
+    cv.cast.style.left = (cv.spineX + c) + 'px'; cv.cast.style.width = sw + 'px'; cv.cast.style.opacity = String(on * 0.9);
+    const back = this.phi(cv, cv.N - 1, p) < -90, tipOn = back && !(!this.spread && x < 0);
+    cv.cast2.style.display = tipOn ? '' : 'none';
+    if (tipOn) { const w2 = this.pw * 0.07; cv.cast2.style.left = (cv.spineX + x - w2) + 'px'; cv.cast2.style.width = w2 + 'px'; cv.cast2.style.opacity = String(on * 0.8); }
     cv.tip = x;
   }
   endCurl(cv) {
     if (this.cv !== cv) return;
-    cv.aborted = true; cv.root.remove(); cv.cast.remove(); this.cv = null;
+    cv.aborted = true; cv.root.remove(); cv.cast.remove(); cv.cast2.remove(); this.cv = null;
     const l = this.leaves[cv.j]; if (l) { l.busy = 0; this.setAngle(cv.j, cv.p >= 0.5 ? -180 : 0); }
     this.updateVis();
   }
