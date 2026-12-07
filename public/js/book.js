@@ -195,8 +195,8 @@ export class Book {
     if (this.cv && this.cv.peek) this.endCurl(this.cv);
     const target = this.f + dir; if (target < 0 || target > (this.spread ? this.count : this.count - 1)) return false;
     const j = dir > 0 ? this.f : this.f - 1; if (j < 0 || j >= this.count) return false;
-    if (rigid || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.onFlip(dir); this.f = target; await this.animate(j, dir > 0 ? -180 : 0, rigid ? ms : 300); this.onTurn(this.current); return true;
+    if (rigid) {
+      this.onFlip(dir); this.f = target; await this.animate(j, dir > 0 ? -180 : 0, ms); this.onTurn(this.current); return true;
     }
     if (this.cv || this.drag?.started) return false;
     this.onFlip(dir); this.f = target;

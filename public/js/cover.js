@@ -3,9 +3,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export function openCover(book, { onReveal, onDone } = {}) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const face = book.querySelector('.cover-face'), pw = book.offsetWidth, H = book.offsetHeight;
-  if (reduce || !face || !pw) { onReveal?.(); setTimeout(() => onDone?.(), 350); return; }
+  if (!face || !pw) { onReveal?.(); setTimeout(() => onDone?.(), 350); return; }
   const N = clamp(Math.round(pw / 18), 12, 20), w = pw / N;
   const fold = (p) => ({ c: pw * (1 - p), R: Math.max(pw * 0.004, pw * 0.15 * Math.min(1, (1 - p) / 0.3)) });
   const phi = (i, p) => { const { c, R } = fold(p); return -180 * clamp(((i + 0.5) * w - c) / (R * Math.PI), 0, 1); };
