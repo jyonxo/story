@@ -125,7 +125,7 @@ export class Book {
   }
   startCurl(j, dir, p0) {
     const t0 = performance.now(), l = this.leaves[j], pw = this.pw, H = this.H;
-    const N = clamp(Math.round(pw / (this.spread ? 22 : 24)), 12, this.nMax || 26), w = pw / N, spineX = this.spread ? pw : 0;
+    const nMax = Math.min(this.nMax || 48, this.spread ? 40 : 48), N = clamp(Math.round(pw / 11), Math.min(24, nMax), nMax), w = pw / N, spineX = this.spread ? pw : 0;
     const frontPage = l.front.querySelector(':scope > .page'), backPage = l.back.querySelector(':scope > .page');
     const clone = (src, left, ghost) => {
       const c = src.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
@@ -150,9 +150,10 @@ export class Book {
     const cast = document.createElement('i'); cast.className = 'cast'; cast.style.height = H + 'px';
     const cast2 = document.createElement('i'); cast2.className = 'cast lt'; cast2.style.height = H + 'px';
     this.el.append(cast, cast2, root);
-    const cv = { j, dir, N, w, strips, fo, bo, root, cast, cast2, spineX, p: p0, tilt: 0 };
+    const side = new Array(N).fill(1), cv = { j, dir, N, w, strips, fo, bo, root, cast, cast2, spineX, p: p0, tilt: 0, side };
     this.cv = cv; l.busy = 1; this.updateVis(); this.setCurl(cv, p0);
-    const ms = performance.now() - t0; if (ms > 300 && (this.nMax || 26) > 14) this.nMax = 14;
+    // a slow device (build over ~350ms) gets fewer, wider strips next time
+    const ms = performance.now() - t0; this.lastBuild = ms; if (ms > 350) this.nMax = Math.max(24, Math.round((this.nMax || 48) * 0.7));
     return cv;
   }
   setCurl(cv, p, tilt = 0) {
@@ -162,6 +163,8 @@ export class Book {
       cv.strips[i].style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${phi.toFixed(2)}deg)`;
       // a light from the upper left: front faces catch it by cos, back faces by the mirrored normal; only opacity changes per frame
       const rel = c >= 0 ? (-0.5 * sn + 0.8 * c) / 0.8 : (0.5 * sn - 0.8 * c) / 0.8;
+      const facing = c >= 0 ? 1 : 2;      // draw only the side that faces the reader: half the painting work
+      if (cv.side[i] !== facing) { cv.side[i] = facing; cv.strips[i].children[0].style.visibility = facing === 1 ? 'visible' : 'hidden'; cv.strips[i].children[1].style.visibility = facing === 2 ? 'visible' : 'hidden'; }
       const on = c >= 0 ? cv.fo[i] : cv.bo[i];
       on[0].style.opacity = rel < 1 ? clamp((1 - rel) * 0.5, 0, 0.45).toFixed(2) : '0'; on[1].style.opacity = rel > 1 ? clamp((rel - 1) * 0.5, 0, 0.18).toFixed(2) : '0';
       x += cv.w * c; z -= cv.w * sn;

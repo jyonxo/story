@@ -27,7 +27,7 @@ export function openCover(book, { frame, onFade, onDone } = {}) {
     return { Z, tx: sx - spineX - Z * f, ty: sy - cy, tilt: 9 * (1 - a) };
   };
 
-  const N = clamp(Math.round(pw / 22), 10, 14), w = pw / N;
+  const N = clamp(Math.round(pw / 11), 20, 32), w = pw / N;
   const fold = (p) => ({ c: pw * (1 - p), R: Math.max(pw * 0.004, pw * 0.15 * Math.min(1, (1 - p) / 0.3)) });
   const phi = (i, p) => { const { c, R } = fold(p); return -180 * clamp(((i + 0.5) * w - c) / (R * Math.PI), 0, 1); };
 
@@ -45,7 +45,7 @@ export function openCover(book, { frame, onFade, onDone } = {}) {
     return place(d, left);
   };
   const root = document.createElement('div'); root.className = 'curl'; Object.assign(root.style, { left: '0', width: pw + 'px', height: H + 'px' });
-  const strips = [], fo = [], bo = [];
+  const strips = [], fo = [], bo = [], side = new Array(N).fill(0);
   for (let i = 0; i < N; i++) {
     const s = document.createElement('div'); s.className = 'strip'; s.style.width = w + 'px';
     const sf = document.createElement('div'), sb = document.createElement('div'); sf.className = 'face front'; sb.className = 'face back'; sf.style.right = sb.style.right = '-1px';
@@ -63,6 +63,8 @@ export function openCover(book, { frame, onFade, onDone } = {}) {
     for (let i = 0; i < N; i++) {
       const f = phi(i, p), r = (f * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
       strips[i].style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${f.toFixed(2)}deg)`;
+      const facing = c >= 0 ? 1 : 2;
+      if (side[i] !== facing) { side[i] = facing; strips[i].children[0].style.visibility = facing === 1 ? 'visible' : 'hidden'; strips[i].children[1].style.visibility = facing === 2 ? 'visible' : 'hidden'; }
       const rel = c >= 0 ? (-0.5 * sn + 0.8 * c) / 0.8 : (0.5 * sn - 0.8 * c) / 0.8, on = c >= 0 ? fo[i] : bo[i], off = c >= 0 ? bo[i] : fo[i];
       on[0].style.opacity = rel < 1 ? clamp((1 - rel) * 0.5, 0, 0.45).toFixed(2) : '0'; on[1].style.opacity = rel > 1 ? clamp((rel - 1) * 0.5, 0, 0.2).toFixed(2) : '0';
       off[0].style.opacity = off[1].style.opacity = '0';
