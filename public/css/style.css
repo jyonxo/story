@@ -1,5 +1,5 @@
 :root {
-  --glass: .75;   /* paper opacity for the book pages and the setup / shelf pages alike */
+  --glass: 1;   /* paper opacity for the book pages and the setup / shelf pages alike */
   --gold: #ffd36a; --gold2: #f3a93a; --ink: #3a2850; --paper: #f8eed6; --paper2: #ead8ac;
   --warm: #e89a1a; --cool: #4a86d8; --neutral: #8a6fc9;
   --serif: 'Lora', Georgia, 'Times New Roman', serif; --fancy: 'Cinzel Decorative', 'Lora', Georgia, serif; --ui: 'Quicksand', system-ui, -apple-system, 'Segoe UI', sans-serif;
