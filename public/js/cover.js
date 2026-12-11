@@ -28,7 +28,7 @@ export function openCover(book, { frame, onFade, onDone } = {}) {
   };
 
   const N = clamp(Math.round(pw / 11), 20, 32), w = pw / N;
-  const fold = (p) => ({ c: pw * (1 - p), R: Math.max(pw * 0.004, pw * 0.15 * Math.min(1, (1 - p) / 0.3)) });
+  const fold = (p) => ({ c: pw * (1 - p), R: Math.max(pw * 0.004, pw * 0.115 * Math.min(1, (1 - p) / 0.3)) });
   const phi = (i, p) => { const { c, R } = fold(p); return -180 * clamp(((i + 0.5) * w - c) / (R * Math.PI), 0, 1); };
 
   // the sheet: front = the cover, back = the paper inside the cover
@@ -50,8 +50,8 @@ export function openCover(book, { frame, onFade, onDone } = {}) {
     const s = document.createElement('div'); s.className = 'strip'; s.style.width = w + 'px';
     const sf = document.createElement('div'), sb = document.createElement('div'); sf.className = 'face front'; sb.className = 'face back'; sf.style.right = sb.style.right = '-1px';
     sf.style.borderRadius = sb.style.borderRadius = '0';
-    sf.append(clone(-i * w)); sb.append(inner(-(pw - (i + 1) * w)));
-    const mk = (f) => { const d = document.createElement('i'), e = document.createElement('i'); d.className = 'cl'; e.className = 'cs'; f.append(d, e); return [d, e]; };
+    sf.append(clone(-i * w)); sb.append(inner(-i * w));
+    const mk = (f) => { const d = document.createElement('i'); d.className = 'cl'; f.append(d); return d; };
     fo.push(mk(sf)); bo.push(mk(sb)); s.append(sf, sb); root.append(s); strips.push(s);
   }
   const cast = document.createElement('i'); cast.className = 'cast'; cast.style.height = H + 'px'; cast.style.zIndex = 3;
@@ -59,15 +59,18 @@ export function openCover(book, { frame, onFade, onDone } = {}) {
   book.classList.add('opening'); book.style.willChange = 'transform, opacity'; book.style.transformOrigin = '0 50%';
 
   const setCurl = (p) => {
-    let x = 0, z = 0;
+    let x = 0, z = 0; const phis = Array.from({ length: N }, (_, i) => phi(i, p));
+    const shade = (deg, back) => {
+      const r = (deg * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r), rel = back ? (0.5 * sn - 0.8 * c) / 0.8 : (-0.5 * sn + 0.8 * c) / 0.8;
+      const v = rel < 1 ? -Math.min(0.4, (1 - rel) * 0.5) : Math.min(0.16, (rel - 1) * 0.5);
+      return v < 0 ? `rgba(24,10,44,${(-v).toFixed(3)})` : `rgba(255,248,230,${v.toFixed(3)})`;
+    };
+    const joint = (j) => (j <= 0 ? phis[0] : j >= N ? phis[N - 1] : (phis[j - 1] + phis[j]) / 2);
     for (let i = 0; i < N; i++) {
-      const f = phi(i, p), r = (f * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
-      strips[i].style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${f.toFixed(2)}deg)`;
-      const facing = c >= 0 ? 1 : 2;
+      const f = phis[i], r = (f * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r), back = c < 0, facing = back ? 2 : 1;
+      strips[i].style.transform = `translateX(${x.toFixed(2)}px) scale(${(Math.abs(c) < 0.002 ? 0.002 : c).toFixed(4)}, ${(1 / (1 - Math.max(0, z) / 1800)).toFixed(4)})`;
       if (side[i] !== facing) { side[i] = facing; strips[i].children[0].style.visibility = facing === 1 ? 'visible' : 'hidden'; strips[i].children[1].style.visibility = facing === 2 ? 'visible' : 'hidden'; }
-      const rel = c >= 0 ? (-0.5 * sn + 0.8 * c) / 0.8 : (0.5 * sn - 0.8 * c) / 0.8, on = c >= 0 ? fo[i] : bo[i], off = c >= 0 ? bo[i] : fo[i];
-      on[0].style.opacity = rel < 1 ? clamp((1 - rel) * 0.5, 0, 0.45).toFixed(2) : '0'; on[1].style.opacity = rel > 1 ? clamp((rel - 1) * 0.5, 0, 0.2).toFixed(2) : '0';
-      off[0].style.opacity = off[1].style.opacity = '0';
+      (back ? bo[i] : fo[i]).style.background = `linear-gradient(90deg, ${shade(joint(i), back)}, ${shade(joint(i + 1), back)})`;
       x += w * c; z -= w * sn;
     }
     const { c } = fold(p), a = Math.min(1, p * 8) * Math.min(1, (1 - p) * 5);

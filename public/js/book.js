@@ -115,7 +115,7 @@ export class Book {
     });
   }
   // a real page curl: flat up to the fold, rolled round a cylinder (radius R), then lying back over the flat part
-  fold(p) { const L = this.pw; return { c: L * (1 - p), R: Math.max(L * 0.004, L * 0.15 * Math.min(1, (1 - p) / 0.3)) }; }
+  fold(p) { const L = this.pw; return { c: L * (1 - p), R: Math.max(L * 0.004, L * 0.115 * Math.min(1, (1 - p) / 0.3)) }; }
   phi(cv, i, p) { const { c, R } = this.fold(p); return -180 * clamp(((i + 0.5) * cv.w - c) / (R * Math.PI), 0, 1); }
   // horizontal distance from the spine of the material point u along the sheet (positive = right of the spine)
   posOf(cv, u, p) {
@@ -125,12 +125,13 @@ export class Book {
   }
   startCurl(j, dir, p0) {
     const t0 = performance.now(), l = this.leaves[j], pw = this.pw, H = this.H;
-    const nMax = Math.min(this.nMax || 48, this.spread ? 40 : 48), N = clamp(Math.round(pw / 11), Math.min(24, nMax), nMax), w = pw / N, spineX = this.spread ? pw : 0;
+    const nMax = Math.min(this.nMax || 52, this.spread ? 44 : 52), N = clamp(Math.round(pw / 9), Math.min(24, nMax), nMax), w = pw / N, spineX = this.spread ? pw : 0;
     const frontPage = l.front.querySelector(':scope > .page'), backPage = l.back.querySelector(':scope > .page');
     const clone = (src, left, ghost) => {
       const c = src.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
       Object.assign(c.style, { inset: 'auto', top: '0', left: left + 'px', width: pw + 'px', height: this.H + 'px', pointerEvents: 'none' });
-      if (ghost) { c.style.transform = 'scaleX(-1)'; c.style.opacity = '.3'; c.style.background = 'none'; }
+      if (ghost === 'mirror') c.style.transform = 'scaleX(-1)';       // the strip itself is mirrored when it lies back, so pre-mirror to read correctly
+      if (ghost === true) { c.style.opacity = '.3'; c.style.background = 'none'; }
       return c;
     };
     const root = document.createElement('div'); root.className = 'curl'; Object.assign(root.style, { left: spineX + 'px', width: pw + 'px', height: H + 'px' });
@@ -140,39 +141,46 @@ export class Book {
       const sf = document.createElement('div'), sb = document.createElement('div'); sf.className = 'face front'; sb.className = 'face back';
       sf.style.right = sb.style.right = '-1px';
       sf.append(clone(frontPage, -i * w));
-      const bl = -(pw - (i + 1) * w);
-      sb.append(clone(backPage, bl));
-      if (!this.spread) sb.append(clone(frontPage, bl, true));
-      const mk = (face) => { const d = document.createElement('i'), e = document.createElement('i'); d.className = 'cl'; e.className = 'cs'; face.append(d, e); return [d, e]; };
+      sb.append(clone(backPage, -i * w, this.spread ? 'mirror' : false));
+      if (!this.spread) sb.append(clone(frontPage, -i * w, true));
+      const mk = (face) => { const d = document.createElement('i'); d.className = 'cl'; face.append(d); return d; };
       const a = mk(sf), b = mk(sb);
       s.append(sf, sb); root.append(s); strips.push(s); fo.push(a); bo.push(b);
     }
     const cast = document.createElement('i'); cast.className = 'cast'; cast.style.height = H + 'px';
     const cast2 = document.createElement('i'); cast2.className = 'cast lt'; cast2.style.height = H + 'px';
     this.el.append(cast, cast2, root);
-    const side = new Array(N).fill(1), cv = { j, dir, N, w, strips, fo, bo, root, cast, cast2, spineX, p: p0, tilt: 0, side };
+    const side = new Array(N).fill(0), cv = { j, dir, N, w, strips, fo, bo, root, cast, cast2, spineX, p: p0, tilt: 0, side };
     this.cv = cv; l.busy = 1; this.updateVis(); this.setCurl(cv, p0);
     // a slow device (build over ~350ms) gets fewer, wider strips next time
-    const ms = performance.now() - t0; this.lastBuild = ms; if (ms > 350) this.nMax = Math.max(24, Math.round((this.nMax || 48) * 0.7));
+    const ms = performance.now() - t0; this.lastBuild = ms; if (ms > 350) this.nMax = Math.max(24, Math.round((this.nMax || 52) * 0.7));
     return cv;
   }
   setCurl(cv, p, tilt = 0) {
-    cv.p = p; const s = Math.sin(Math.PI * p); let x = 0, z = 0;
-    for (let i = 0; i < cv.N; i++) {
-      const phi = this.phi(cv, i, p), r = (phi * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
-      cv.strips[i].style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${phi.toFixed(2)}deg)`;
-      // a light from the upper left: front faces catch it by cos, back faces by the mirrored normal; only opacity changes per frame
-      const rel = c >= 0 ? (-0.5 * sn + 0.8 * c) / 0.8 : (0.5 * sn - 0.8 * c) / 0.8;
-      const facing = c >= 0 ? 1 : 2;      // draw only the side that faces the reader: half the painting work
+    cv.p = p; const s = Math.sin(Math.PI * p); let x = 0, z = 0; const N = cv.N;
+    // single page: the sheet leaves toward the left edge, so let it dissolve instead of leaving a sliver over the page
+    if (cv.root && !this.spread) cv.root.style.opacity = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.2).toFixed(3) : 1;
+    const phis = new Array(N); for (let i = 0; i < N; i++) phis[i] = this.phi(cv, i, p);
+    // shade at the joints between strips and blend across each strip, so the bend reads as one smooth curve
+    const shade = (deg, back) => {
+      const r = (deg * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r), rel = back ? (0.5 * sn - 0.8 * c) / 0.8 : (-0.5 * sn + 0.8 * c) / 0.8;
+      const v = rel < 1 ? -Math.min(0.4, (1 - rel) * 0.5) : Math.min(0.16, (rel - 1) * 0.5);
+      return v < 0 ? `rgba(24,10,44,${(-v).toFixed(3)})` : `rgba(255,248,230,${v.toFixed(3)})`;
+    };
+    const joint = (j) => (j <= 0 ? phis[0] : j >= N ? phis[N - 1] : (phis[j - 1] + phis[j]) / 2);
+    for (let i = 0; i < N; i++) {
+      const phi = phis[i], r = (phi * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
+      // flat 2D strips: squash by cos (negative = lying back, mirrored), a little taller as they lift toward the reader; DOM order stacks them
+      cv.strips[i].style.transform = `translateX(${x.toFixed(2)}px) scale(${(Math.abs(c) < 0.002 ? 0.002 : c).toFixed(4)}, ${(1 / (1 - Math.max(0, z) / 1800)).toFixed(4)})`;
+      const back = c < 0, facing = back ? 2 : 1;      // draw only the side that faces the reader: half the painting work
       if (cv.side[i] !== facing) { cv.side[i] = facing; cv.strips[i].children[0].style.visibility = facing === 1 ? 'visible' : 'hidden'; cv.strips[i].children[1].style.visibility = facing === 2 ? 'visible' : 'hidden'; }
-      const on = c >= 0 ? cv.fo[i] : cv.bo[i];
-      on[0].style.opacity = rel < 1 ? clamp((1 - rel) * 0.5, 0, 0.45).toFixed(2) : '0'; on[1].style.opacity = rel > 1 ? clamp((rel - 1) * 0.5, 0, 0.18).toFixed(2) : '0';
+      (back ? cv.bo[i] : cv.fo[i]).style.background = `linear-gradient(90deg, ${shade(joint(i), back)}, ${shade(joint(i + 1), back)})`;
       x += cv.w * c; z -= cv.w * sn;
     }
     cv.root.style.transform = tilt ? `rotateX(${(tilt * s).toFixed(2)}deg)` : '';
     // shadow the sheet casts on the page underneath
     // shadows: the roll shades the page it uncovers; the back lying over the page shades what is under its edge
-    const { c, R } = this.fold(p), sw = this.pw * (0.12 + 0.14 * Math.min(1, R / (this.pw * 0.15))), on = Math.min(1, p * 8) * Math.min(1, (1 - p) * 6);
+    const { c, R } = this.fold(p), sw = this.pw * (0.12 + 0.14 * Math.min(1, R / (this.pw * 0.115))), on = Math.min(1, p * 8) * Math.min(1, (1 - p) * 6);
     cv.cast.style.display = ''; cv.cast.classList.remove('lt');
     cv.cast.style.left = (cv.spineX + c) + 'px'; cv.cast.style.width = sw + 'px'; cv.cast.style.opacity = String(on * 0.9);
     const back = this.phi(cv, cv.N - 1, p) < -90, tipOn = back && !(!this.spread && x < 0);
