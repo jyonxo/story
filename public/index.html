@@ -39,7 +39,9 @@
 
   <!-- 2. make a story -->
   <section id="setup" class="screen hidden">
-    <form id="form" class="parchment" autocomplete="off">
+    <form id="form" class="openbook" autocomplete="off">
+     <div class="ob-track">
+      <div class="ob-page ob-left" id="ob-left">
       <h1 class="h-fancy">Make your story</h1>
       <p class="lede">Choose who is in your tale, where it happens, and the English words you want to understand deeply.</p>
 
@@ -60,6 +62,8 @@
         <div id="modes" class="duo"></div>
       </fieldset>
 
+      </div>
+      <div class="ob-page ob-right" id="ob-right">
       <fieldset>
         <legend>Magic words <small>(1 to 3 words or phrases)</small></legend>
         <div id="wordbox" class="wordbox"><span id="wordchips"></span><input id="wordinput" type="text" maxlength="40" placeholder="e.g. interesting" aria-label="Add a magic word"></div>
@@ -104,7 +108,11 @@
         <button type="button" id="btn-shelf" class="btn-link">My bookshelf <span id="shelf-count"></span></button>
       </div>
       <p id="err" class="err hidden" role="alert"></p>
+      </div>
+     </div>
+     <i class="seam" aria-hidden="true"></i>
     </form>
+    <div id="ob-nav" class="pager ob-nav"><button id="ob-prev" type="button" aria-label="Previous page">‹</button><span id="ob-pg">1 / 2</span><button id="ob-next" type="button" aria-label="Next page">›</button></div>
   </section>
 
   <!-- shelf -->

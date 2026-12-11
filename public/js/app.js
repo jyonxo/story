@@ -44,7 +44,51 @@ function show(name) {
   if (name !== 'reader') { $('#langtab').classList.add('hidden'); document.body.classList.remove('has-tab', 'night'); hidePop(); }
   $('#' + name).classList.add('enter'); setTimeout(() => $('#' + name).classList.remove('enter'), 700);
   if (name !== 'reader' && book) { book.destroy(); book = null; speechSynthesis?.cancel?.(); }
-  if (name === 'setup' || name === 'shelf') $('#' + name + ' .parchment').scrollTop = 0;
+  if (name === 'shelf') $('#shelf .parchment').scrollTop = 0;
+  if (name === 'setup') { $('#ob-left').scrollTop = $('#ob-right').scrollTop = 0; setObPage(0, true); }
+}
+
+// ---------------- the setup book: two pages, move between them ----------------
+const obEl = () => $('#form');
+let obPage = 0;
+const wideBook = () => matchMedia('(min-width: 880px)').matches;
+function setObPage(i, instant) {
+  const f = obEl(); obPage = Math.max(0, Math.min(1, i));
+  if (instant) f.classList.add('dragging');
+  f.classList.toggle('on-right', obPage === 1);
+  if (instant) requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('dragging')));
+  $('#ob-pg').textContent = `${obPage + 1} / 2`; $('#ob-prev').disabled = obPage === 0; $('#ob-next').disabled = obPage === 1;
+}
+$('#ob-prev').onclick = () => { sfx.turn(); setObPage(0); };
+$('#ob-next').onclick = () => { sfx.turn(); setObPage(1); };
+addEventListener('keydown', (e) => {
+  if (cur !== 'setup' || wideBook() || e.target.matches('input,textarea,select')) return;
+  if (e.key === 'ArrowRight') setObPage(1); else if (e.key === 'ArrowLeft') setObPage(0);
+});
+{ // swipe the pages like a book: the page follows your finger, then settles
+  let sw = null, swiped = false;
+  const f = obEl(), track = f.querySelector('.ob-track');
+  f.addEventListener('pointerdown', (e) => { if (wideBook() || e.pointerType !== 'touch') return; sw = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, lx: e.clientX, lt: performance.now(), v: 0 }; });
+  addEventListener('pointermove', (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+    if (!sw.on) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.3) { if (Math.abs(dy) > 12) sw = null; return; } sw.on = true; f.classList.add('dragging'); }
+    const w = f.clientWidth, now = performance.now();
+    sw.v = ((e.clientX - sw.lx) / Math.max(1, now - sw.lt)) * 0.6 + sw.v * 0.4; sw.lx = e.clientX; sw.lt = now;
+    let x = -obPage * w + dx; if (x > 0) x *= 0.3; if (x < -w) x = -w + (x + w) * 0.3;
+    track.style.transform = `translateX(${x}px)`;
+  }, { passive: true });
+  const end = (e) => {
+    if (!sw || e.pointerId !== sw.id) return; const s = sw; sw = null; if (!s.on) return;
+    const dx = e.clientX - s.x, w = f.clientWidth; swiped = true; setTimeout(() => (swiped = false), 60);
+    let to = obPage; if (dx < -w * 0.2 || s.v < -0.45) to = 1; else if (dx > w * 0.2 || s.v > 0.45) to = 0;
+    f.classList.remove('dragging'); track.style.transform = ''; if (to !== obPage) sfx.turn(); setObPage(to);
+  };
+  addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  f.addEventListener('click', (e) => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
+  // tabbing or tapping into a field on the other page moves to that page; the clipped frame never scrolls on its own
+  f.addEventListener('focusin', (e) => { const pg = e.target.closest?.('.ob-page'); if (pg && !wideBook()) setObPage(pg.id === 'ob-right' ? 1 : 0); });
+  f.addEventListener('scroll', () => { f.scrollLeft = 0; f.scrollTop = 0; });
 }
 
 // ---------------- cover ----------------
@@ -54,13 +98,16 @@ $('#closed-book').addEventListener('click', async (e) => {
   await music.start(); music.magic();
   const hint = document.querySelector('.tap-hint'); if (hint) { hint.style.transition = 'opacity .3s'; hint.style.opacity = '0'; }
   const cover = $('#cover'), setup = $('#setup');
-  // build the setup page now, invisibly under the cover, so its layout cost is not paid in the middle of the animation
-  show('setup'); setup.classList.remove('enter'); setup.style.opacity = '0';
+  // build the setup book now, invisibly under the cover, so its layout cost is not paid in the middle of the animation
+  show('setup'); setup.classList.remove('enter'); setup.style.opacity = '0'; $('#topbtns').classList.add('hidden');
   cover.classList.remove('hidden'); Object.assign(cover.style, { zIndex: 5, pointerEvents: 'none' });
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const fr = $('#form').getBoundingClientRect();
   openCover(b, {
-    onReveal: () => { setup.style.transition = 'opacity .55s ease'; setup.style.opacity = '1'; },
-    onDone: () => { cover.classList.add('hidden'); cover.style.zIndex = cover.style.pointerEvents = ''; if (hint) hint.style.opacity = ''; setup.style.transition = setup.style.opacity = ''; delete b.dataset.busy; },
+    frame: { cx: fr.left + fr.width / 2, cy: fr.top + fr.height / 2, w: fr.width, h: fr.height, wide: wideBook() },
+    // the real book fades in over the one that has just opened, at exactly the same size
+    onFade: (a) => { setup.style.opacity = String(a); if (a > 0.02) $('#topbtns').classList.remove('hidden'); },
+    onDone: () => { cover.classList.add('hidden'); cover.style.zIndex = cover.style.pointerEvents = ''; if (hint) hint.style.opacity = ''; setup.style.opacity = ''; delete b.dataset.busy; },
   });
 });
 
@@ -171,8 +218,8 @@ initForm();
 const showErr = (m) => { const e = $('#err'); e.textContent = m; e.classList.toggle('hidden', !m); };
 $('#form').addEventListener('submit', async (e) => {
   e.preventDefault(); addWord(); showErr('');
-  if (!form.chars.length) return showErr('Choose at least one character to star in your story.');
-  if (!form.words.length) return showErr('Add at least one magic word, like “interesting”.');
+  if (!form.chars.length) { const m = 'Choose at least one character to star in your story.'; setObPage(0); showErr(m); return toast(m); }
+  if (!form.words.length) { setObPage(1); return showErr('Add at least one magic word, like “interesting”.'); }
   form.confusion = $('#confusion').value.trim();
   const theme = $('#theme-custom').value.trim() || form.theme;
   prefs.form = { ...form, words: [] }; savePrefs();
@@ -193,7 +240,7 @@ async function write(params) {
     saveToShelf(story); initForm();
     openStory(story);
   } catch (err) {
-    show('setup'); initForm();
+    show('setup'); initForm(); setObPage(1, true);
     showErr(err.message + (err.code === 'no_key' || err.code === 'no_api' ? ' You can still read the sample story below.' : ''));
   } finally { clearInterval(t); }
 }

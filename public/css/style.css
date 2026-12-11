@@ -17,7 +17,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* ---------- closed book ---------- */
 #cover { perspective: 1800px; }
-.closed-book { position: relative; width: min(78vw, 360px, 52vh); aspect-ratio: 3/4; transform-style: preserve-3d; animation: bob 5s ease-in-out infinite; filter: drop-shadow(0 30px 40px rgba(0, 0, 0, .6)) drop-shadow(0 0 60px rgba(255, 190, 90, .25)); }
+.closed-book { position: relative; width: min(58vw, 290px, 40vh); aspect-ratio: 3/4; transform-style: preserve-3d; animation: bob 5s ease-in-out infinite; filter: drop-shadow(0 30px 40px rgba(0, 0, 0, .6)) drop-shadow(0 0 60px rgba(255, 190, 90, .25)); }
 @keyframes bob { 50% { transform: translateY(-10px) rotateX(2deg); } }
 .closed-book .inside { position: absolute; inset: 0; border-radius: 6px 14px 14px 6px; background: linear-gradient(90deg, #e9d6a6, #f8eed6 12%); box-shadow: inset 6px 0 14px rgba(0, 0, 0, .25); }
 .cover-face { position: absolute; inset: 0; border-radius: 6px 16px 16px 6px; transform-origin: left center; backface-visibility: hidden;
@@ -276,3 +276,25 @@ body.night .btn-ghost { border-color: #ffd36a; color: #ffd36a; background: #ffff
 body.night .score { color: #efe7ff; }
 body.night .pop { color: #efe7ff; background: linear-gradient(#2a2170, #171048); box-shadow: 0 0 0 2px #c9a24a, 0 0 0 5px #7a55ff55, 0 14px 40px #000c; }
 body.night .pop .pw { color: #ffe08a; } body.night .pop .nat { color: #cbb9ff; border-color: #6a5aa8; }
+
+/* ---------- the setup book: two pages with a seam; on narrow screens one page at a time, you move between them ---------- */
+.openbook { position: relative; width: min(96vw, 1180px); height: calc(100% - 64px - var(--safe-t) - var(--safe-b)); margin-top: calc(40px + var(--safe-t)); border-radius: 12px 22px 22px 12px; overflow: hidden; color: var(--ink); font-family: var(--serif);
+  box-shadow: 0 0 0 3px #d8a850, 0 0 0 7px #4a2380, 0 0 0 9px #f1cb74, 0 30px 70px rgba(0, 0, 0, .6), 0 0 90px rgba(255, 200, 110, .18); touch-action: pan-y; }
+.ob-track { display: flex; width: 100%; height: 100%; touch-action: pan-y; }
+.ob-page, .ob-page * { touch-action: pan-y; }
+.ob-page { flex: 0 0 50%; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: clamp(18px, 3.4vw, 36px) clamp(18px, 3.6vw, 44px) 28px;
+  background: radial-gradient(130% 100% at 20% 0%, rgba(255, 248, 228, calc(var(--glass) + .1)), transparent 60%), linear-gradient(135deg, rgba(248, 238, 214, var(--glass)), rgba(234, 216, 172, var(--glass))); }
+.ob-left { box-shadow: inset -26px 0 30px -18px rgba(70, 40, 10, .3); }
+.ob-right { box-shadow: inset 26px 0 30px -18px rgba(70, 40, 10, .3); }
+.seam { position: absolute; top: 0; bottom: 0; left: 50%; width: 34px; margin-left: -17px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(60, 30, 10, .16) 40%, rgba(255, 245, 220, .35) 50%, rgba(60, 30, 10, .16) 60%, transparent); }
+.ob-nav { display: none; z-index: 3; }
+@media (max-width: 879px) {
+  .openbook { width: min(94vw, 560px); height: calc(100% - 64px - 64px - var(--safe-t) - var(--safe-b)); margin-top: calc(40px + var(--safe-t)); }
+  .ob-track { width: 200%; transition: transform .72s cubic-bezier(.22, .8, .22, 1); will-change: transform; }
+  .openbook.on-right .ob-track { transform: translateX(-50%); }
+  .openbook.dragging .ob-track { transition: none; }
+  .seam { display: none; }
+  .ob-nav { display: flex; }
+  #setup .ob-nav { position: absolute; }
+}
+@media (prefers-reduced-motion: reduce) { .ob-track { transition-duration: .3s !important; } }

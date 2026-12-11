@@ -1,23 +1,49 @@
-// Opening the closed book: the cover peels open with the same strip-curl as the pages, while the book zooms into view.
+// Opening the closed book, as one continuous camera move:
+//   1. the cover peels open with the same strip-curl as the pages, while the camera eases back to take in both pages
+//   2. a short pause on the open spread
+//   3. the camera glides in to the first page (or, on wide screens, to the whole spread) and the real setup book fades in over it
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const inOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
-export function openCover(book, { onReveal, onDone } = {}) {
-  const face = book.querySelector('.cover-face'), pw = book.offsetWidth, H = book.offsetHeight;
-  if (!face || !pw) { onReveal?.(); setTimeout(() => onDone?.(), 350); return; }
-  const N = clamp(Math.round(pw / 30), 8, 12), w = pw / N;
+export function openCover(book, { frame, onFade, onDone } = {}) {
+  const face = book.querySelector('.cover-face');
+  book.style.animation = 'none'; book.style.transform = 'none';
+  const r0 = book.getBoundingClientRect(), pw = r0.width, H = r0.height;
+  if (!face || !pw) { onFade?.(1); setTimeout(() => onDone?.(), 100); return; }
+  const vw = innerWidth, cx = r0.left + pw / 2, cy = r0.top + H / 2, spineX = r0.left;
+  const fr = frame || { cx, cy, w: vw, h: H, wide: false };
+
+  // camera: Z = zoom, f = the point of the book (relative to the spine) that sits at screen point (sx, sy)
+  const Zs = clamp((vw * 0.9) / (2 * pw), 0.5, 1.25);                       // both pages in view
+  const Zf = fr.wide ? fr.w / (2 * pw) : fr.w / pw;                          // ends exactly the size of the real setup book
+  const fFinal = fr.wide ? 0 : -pw / 2;                                      // wide: the spread; narrow: the first (left) page
+  const cam = (u) => {
+    const a = smoother(clamp((u - 0.02) / 0.5, 0, 1)), b = smoother(clamp((u - 0.58) / 0.42, 0, 1));
+    const f1 = (pw / 2) * (1 - a);                                           // closed book centre -> spread centre
+    const Z = (1 + (Zs - 1) * a) + (Zf - Zs) * b;
+    const f = f1 + (fFinal - f1) * b;
+    const sx = cx + (fr.cx - cx) * b, sy = cy + (fr.cy - cy) * b;
+    return { Z, tx: sx - spineX - Z * f, ty: sy - cy, tilt: 9 * (1 - a) };
+  };
+
+  const N = clamp(Math.round(pw / 22), 10, 14), w = pw / N;
   const fold = (p) => ({ c: pw * (1 - p), R: Math.max(pw * 0.004, pw * 0.15 * Math.min(1, (1 - p) / 0.3)) });
   const phi = (i, p) => { const { c, R } = fold(p); return -180 * clamp(((i + 0.5) * w - c) / (R * Math.PI), 0, 1); };
 
-  // the sheet: front = the cover, back = the inside of the cover
+  // the sheet: front = the cover, back = the paper inside the cover
   const place = (el, left) => { Object.assign(el.style, { position: 'absolute', inset: 'auto', top: '0', left: left + 'px', width: pw + 'px', height: H + 'px', transform: 'none', transition: 'none', pointerEvents: 'none', animation: 'none' }); return el; };
   const clone = (left) => {
     const c = face.cloneNode(true); c.querySelector('.cover-back')?.remove(); c.style.transformStyle = 'flat';
-    // the copies only need to look right: no filters, glows or looping animations (17 of them repainting is what tanks the frame rate)
+    // the copies only need to look right: no filters, glows or looping animations
     c.querySelectorAll('*').forEach((e) => { e.style.animation = 'none'; e.style.filter = 'none'; e.style.textShadow = 'none'; });
     return place(c, left);
   };
-  const inner = (left) => { const d = document.createElement('div'); d.style.cssText = 'border-radius:16px 6px 6px 16px;background:radial-gradient(100% 80% at 70% 20%,#5a2f98,#2a1258);box-shadow:inset 0 0 0 4px #e9b24a55,inset 0 0 0 9px #3a1c6e,inset -12px 0 18px rgba(0,0,0,.35)'; return place(d, left); };
+  const inner = (left) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'border-radius:16px 6px 6px 16px;background:radial-gradient(130% 100% at 80% 0%,rgba(255,248,228,.85),transparent 60%),linear-gradient(135deg,#f6ebcf,#e8d5a6);box-shadow:inset 0 0 0 5px #f6ebcf,inset 0 0 0 7px #d8a85099,inset -22px 0 28px -16px rgba(70,40,10,.35)';
+    return place(d, left);
+  };
   const root = document.createElement('div'); root.className = 'curl'; Object.assign(root.style, { left: '0', width: pw + 'px', height: H + 'px' });
   const strips = [], fo = [], bo = [];
   for (let i = 0; i < N; i++) {
@@ -30,9 +56,9 @@ export function openCover(book, { onReveal, onDone } = {}) {
   }
   const cast = document.createElement('i'); cast.className = 'cast'; cast.style.height = H + 'px'; cast.style.zIndex = 3;
   book.append(cast, root); face.style.visibility = 'hidden';
-  book.classList.add('opening'); book.style.willChange = 'transform, opacity';
+  book.classList.add('opening'); book.style.willChange = 'transform, opacity'; book.style.transformOrigin = '0 50%';
 
-  const set = (p) => {
+  const setCurl = (p) => {
     let x = 0, z = 0;
     for (let i = 0; i < N; i++) {
       const f = phi(i, p), r = (f * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
@@ -45,19 +71,21 @@ export function openCover(book, { onReveal, onDone } = {}) {
     const { c } = fold(p), a = Math.min(1, p * 8) * Math.min(1, (1 - p) * 5);
     Object.assign(cast.style, { left: c + 'px', width: pw * 0.2 + 'px', opacity: String(a * 0.9) });
   };
-  set(0);
+  const frameAt = (u) => {
+    const p = inOut(clamp((u - 0.04) / 0.46, 0, 1)), k = cam(u);
+    setCurl(p);
+    book.style.transform = `translate3d(${k.tx.toFixed(1)}px, ${k.ty.toFixed(1)}px, 0) rotateX(${k.tilt.toFixed(2)}deg) scale(${k.Z.toFixed(4)})`;
+    const fade = smoother(clamp((u - 0.84) / 0.16, 0, 1));
+    book.style.opacity = String(1 - fade); onFade?.(fade);
+  };
+  frameAt(0);
 
-  const total = 1500, t0 = performance.now(); let revealed = false;
+  const total = 3600, t0 = performance.now();
   const step = (now) => {
-    const t = clamp((now - t0) / total, 0, 1), p = ease(clamp(t / 0.72, 0, 1));      // the turn takes most of the time
-    set(p);
-    // the open book recentres on its spine, then the whole thing zooms toward the reader
-    const z = ease(clamp((t - 0.05) / 0.95, 0, 1));
-    book.style.transform = `translateX(${(-pw * 0.5 * p).toFixed(1)}px) scale(${(1 + 0.6 * z).toFixed(3)})`;
-    book.style.opacity = String(1 - clamp((t - 0.78) / 0.22, 0, 1));
-    if (t > 0.6 && !revealed) { revealed = true; onReveal?.(); }
-    if (t < 1) requestAnimationFrame(step);
-    else { root.remove(); cast.remove(); face.style.visibility = ''; book.classList.remove('opening'); book.style.transform = book.style.opacity = book.style.willChange = ''; onDone?.(); }
+    const u = clamp((now - t0) / total, 0, 1);
+    frameAt(u);
+    if (u < 1) requestAnimationFrame(step);
+    else { root.remove(); cast.remove(); face.style.visibility = ''; book.classList.remove('opening'); book.style.transform = book.style.opacity = book.style.willChange = book.style.animation = book.style.transformOrigin = ''; onFade?.(1); onDone?.(); }
   };
   requestAnimationFrame(step);
 }
