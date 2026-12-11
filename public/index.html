@@ -100,13 +100,6 @@
       </div>
 
       <button id="go" class="btn-gold" type="submit">✨ Write my story ✨</button>
-      <div class="alt">
-        <button type="button" id="btn-sample" class="btn-link">Fairy-tale sample</button>
-        <span>·</span>
-        <button type="button" id="btn-sample2" class="btn-link">🌙 Night-mystery sample</button>
-        <span>·</span>
-        <button type="button" id="btn-shelf" class="btn-link">My bookshelf <span id="shelf-count"></span></button>
-      </div>
       <p id="err" class="err hidden" role="alert"></p>
       </div>
      </div>
@@ -115,12 +108,25 @@
     <div id="ob-nav" class="pager ob-nav"><button id="ob-prev" type="button" aria-label="Previous page">‹</button><span id="ob-pg">1 / 2</span><button id="ob-next" type="button" aria-label="Next page">›</button></div>
   </section>
 
-  <!-- shelf -->
-  <section id="shelf" class="screen hidden">
-    <div class="parchment">
-      <h1 class="h-fancy">My bookshelf</h1>
-      <div id="shelf-list" class="shelf-list"></div>
-      <button id="shelf-back" class="btn-link" type="button">← Back</button>
+  <!-- 1b. home: new story + previous stories -->
+  <section id="home" class="screen hidden">
+    <div id="homebook" class="openbook home">
+      <div class="ob-track">
+        <div class="ob-page ob-left">
+          <div class="home-top"><div class="orn-top">✦ ❦ ✦</div><h1 class="h-fancy">Once Upon a Word</h1><p class="lede">Magical stories that show how English is really used.</p></div>
+          <button id="btn-new" class="btn-gold" type="button">✨ New story ✨</button>
+          <div class="alt">
+            <button type="button" id="btn-sample" class="btn-link">Fairy-tale sample</button>
+            <span>·</span>
+            <button type="button" id="btn-sample2" class="btn-link">🌙 Night-mystery sample</button>
+          </div>
+        </div>
+        <div class="ob-page ob-right">
+          <h2 class="h-sub">Your stories</h2>
+          <div id="shelf-list" class="shelf-list"></div>
+        </div>
+      </div>
+      <i class="seam" aria-hidden="true"></i>
     </div>
   </section>
 
@@ -139,7 +145,8 @@
 
   <div id="langtab" class="langtab hidden" role="tablist" aria-label="Story language"></div>
   <div id="topbtns" class="topbtns hidden">
-    <button id="btn-home" aria-label="Home" title="New story">⌂</button>
+    <button id="btn-shelf-top" aria-label="My stories" title="My stories">📚<span id="shelf-badge" class="badge hidden"></span></button>
+    <button id="btn-home" aria-label="New story" title="New story">＋</button>
     <button id="btn-music" aria-label="Music" title="Music on/off" aria-pressed="true">♪</button>
   </div>
   <div id="pop" class="pop hidden" role="dialog"></div>

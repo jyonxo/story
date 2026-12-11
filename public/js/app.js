@@ -35,7 +35,7 @@ const savePrefs = () => { try { localStorage.setItem('ouw.prefs', JSON.stringify
 const sfx = { turn: () => music.swish(), tap: () => music.tap() };
 
 // ---------------- screens ----------------
-const screens = ['cover', 'setup', 'shelf', 'loading', 'reader'];
+const screens = ['cover', 'home', 'setup', 'loading', 'reader'];
 let book = null, current = null, cur = 'cover';
 function show(name) {
   cur = name;
@@ -44,7 +44,7 @@ function show(name) {
   if (name !== 'reader') { $('#langtab').classList.add('hidden'); document.body.classList.remove('has-tab', 'night'); hidePop(); }
   $('#' + name).classList.add('enter'); setTimeout(() => $('#' + name).classList.remove('enter'), 700);
   if (name !== 'reader' && book) { book.destroy(); book = null; speechSynthesis?.cancel?.(); }
-  if (name === 'shelf') $('#shelf .parchment').scrollTop = 0;
+  if (name === 'home') { renderShelf(); document.querySelectorAll('#homebook .ob-page').forEach((e) => (e.scrollTop = 0)); }
   if (name === 'setup') { $('#ob-left').scrollTop = $('#ob-right').scrollTop = 0; setObPage(0, true); }
 }
 
@@ -97,12 +97,12 @@ $('#closed-book').addEventListener('click', async (e) => {
   const r = b.getBoundingClientRect(); sky.burst(r.left + r.width / 2, r.top + r.height / 2, 60);
   await music.start(); music.magic();
   const hint = document.querySelector('.tap-hint'); if (hint) { hint.style.transition = 'opacity .3s'; hint.style.opacity = '0'; }
-  const cover = $('#cover'), setup = $('#setup');
+  const cover = $('#cover'), setup = $('#home');
   // build the setup book now, invisibly under the cover, so its layout cost is not paid in the middle of the animation
-  show('setup'); setup.classList.remove('enter'); setup.style.opacity = '0'; $('#topbtns').classList.add('hidden');
+  show('home'); setup.classList.remove('enter'); setup.style.opacity = '0'; $('#topbtns').classList.add('hidden');
   cover.classList.remove('hidden'); Object.assign(cover.style, { zIndex: 5, pointerEvents: 'none' });
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const fr = $('#form').getBoundingClientRect();
+  const fr = $('#homebook').getBoundingClientRect();
   openCover(b, {
     frame: { cx: fr.left + fr.width / 2, cy: fr.top + fr.height / 2, w: fr.width, h: fr.height, wide: wideBook() },
     // the real book fades in over the one that has just opened, at exactly the same size
@@ -211,7 +211,6 @@ $('#helplang').onchange = (e) => { form.helpLang = e.target.value; };
 function initForm() {
   renderChars(); renderThemes(); renderWords(); syncLevels(); syncLengths(); syncDuo();
   $('#helplang').value = form.helpLang; $('#confusion').value = form.confusion || '';
-  $('#shelf-count').textContent = loadShelf().length ? `(${loadShelf().length})` : '';
 }
 initForm();
 
@@ -227,8 +226,7 @@ $('#form').addEventListener('submit', async (e) => {
 });
 $('#btn-sample').onclick = () => openStory(SAMPLE);
 $('#btn-sample2').onclick = () => openStory(SAMPLE_NIGHT);
-$('#btn-shelf').onclick = () => { renderShelf(); show('shelf'); };
-$('#shelf-back').onclick = () => show('setup');
+$('#btn-new').onclick = () => { sfx.tap(); initForm(); show('setup'); };
 
 async function write(params) {
   show('loading'); sky.burst(innerWidth / 2, innerHeight / 2, 40); music.setMood('mystery'); music.magic();
@@ -247,7 +245,8 @@ async function write(params) {
 
 function renderShelf() {
   const list = loadShelf(), box = $('#shelf-list');
-  if (!list.length) { box.innerHTML = '<p class="empty">Your bookshelf is empty. Stories you make are saved here, so you can read them again for free.</p>'; return; }
+  const bd = $('#shelf-badge'); bd.textContent = list.length; bd.classList.toggle('hidden', !list.length);
+  if (!list.length) { box.innerHTML = '<p class="empty">No stories yet. The ones you make are saved here, so you can read them again for free.</p>'; return; }
   box.replaceChildren(...list.map((s) => {
     const row = el(`<div class="book-row"><button class="open"><span class="e">${s.mode === 'night' ? '🌙' : ''}${(s.cast || []).map((c) => emojiOf(c.kind)).join('')}</span><span><b>${esc(s.title)}</b><small>${esc((s.magicWords || []).join(', '))} · ${esc(s.level || '')} · ${new Date(s.saved || Date.now()).toLocaleDateString()}</small></span></button><button class="del" aria-label="Delete ${esc(s.title)}">🗑</button></div>`);
     row.querySelector('.open').onclick = () => openStory(s);
@@ -473,7 +472,8 @@ function openNovel(story) {
 }
 
 // ---------------- chrome ----------------
-$('#btn-home').onclick = () => { if (cur === 'reader' || cur === 'shelf') { show('setup'); initForm(); } else show('setup'); };
+$('#btn-shelf-top').onclick = () => { if (cur === 'home' || cur === 'loading') return; sfx.tap(); show('home'); };
+$('#btn-home').onclick = () => { if (cur === 'setup' || cur === 'loading') return; sfx.tap(); initForm(); show('setup'); };
 const syncMusicBtn = () => { $('#btn-music').setAttribute('aria-pressed', music.on); $('#btn-music').classList.toggle('off', !music.on); };
 $('#btn-music').onclick = async () => { if (!music.ready) await music.start(); music.setOn(!music.on); prefs.mute = !music.on; savePrefs(); syncMusicBtn(); };
 if (prefs.mute) { music.on = false; syncMusicBtn(); }

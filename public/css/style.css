@@ -167,7 +167,8 @@ body.night #bookwrap::before { background: radial-gradient(closest-side, rgba(13
 .pager button { width: 44px; height: 44px; border-radius: 50%; font-size: 26px; line-height: 1; background: #ffffff1c; border: 1px solid #ffffff44; backdrop-filter: blur(6px); transition: background .2s, opacity .2s; } .pager button:hover:not(:disabled) { background: #ffd36a55; } .pager button:disabled { opacity: .25; cursor: default; }
 .pager span { min-width: 90px; text-align: center; }
 .topbtns { position: absolute; top: calc(8px + var(--safe-t)); right: 10px; display: flex; gap: 8px; z-index: 50; }
-.topbtns button { width: 42px; height: 42px; border-radius: 50%; font-size: 20px; background: #ffffff1c; border: 1px solid #ffffff44; backdrop-filter: blur(6px); } .topbtns button.off { opacity: .5; text-decoration: line-through; }
+.topbtns button { width: 42px; height: 42px; border-radius: 50%; font-size: 20px; background: #ffffff1c; border: 1px solid #ffffff44; backdrop-filter: blur(6px); } .topbtns button { position: relative; } .topbtns .badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--gold); color: #3b1a00; font: 700 11px/18px var(--ui); }
+.topbtns button.off { opacity: .5; text-decoration: line-through; }
 .toast { position: fixed; left: 50%; bottom: calc(76px + var(--safe-b)); transform: translate(-50%, 20px); opacity: 0; padding: 10px 18px; border-radius: 999px; background: #1b1048e6; border: 1px solid #f1cb7466; font: 600 .9rem var(--ui); pointer-events: none; transition: .4s; z-index: 99; } .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- scene animation ---------- */
@@ -298,3 +299,18 @@ body.night .pop .pw { color: #ffe08a; } body.night .pop .nat { color: #cbb9ff; b
   #setup .ob-nav { position: absolute; }
 }
 @media (prefers-reduced-motion: reduce) { .ob-track { transition-duration: .3s !important; } }
+
+/* ---------- home: a new-story button on the left page, previous stories on the right ---------- */
+.home .ob-left { display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.home-top { text-align: center; } .home-top .h-fancy { font-size: clamp(26px, 4.4vw, 46px); line-height: 1.12; margin: 6px 0 10px; } .home-top .lede { font-size: 1.05rem; }
+.orn-top { color: #b9852d; letter-spacing: .5em; text-align: center; }
+.home .btn-gold { font-size: 1.3rem; padding: 18px 20px; }
+.h-sub { font-family: var(--fancy); color: #4a2380; font-size: 1.35rem; margin: 4px 0 14px; text-align: center; }
+.home .shelf-list { margin: 0; }
+@media (max-width: 879px) {
+  .openbook.home { height: auto; max-height: calc(100% - 64px - var(--safe-t) - var(--safe-b)); overflow-y: auto; }
+  .home .ob-track { width: 100%; flex-direction: column; height: auto; transition: none; }
+  .home .ob-page { flex: none; height: auto; overflow: visible; box-shadow: none; }
+  .home .ob-left { justify-content: flex-start; padding-bottom: 8px; }
+  .home .ob-right { padding-top: 8px; padding-bottom: 28px; }
+}

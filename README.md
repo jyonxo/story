@@ -9,6 +9,7 @@ summary page and a quiz. Read aloud with the 🔊 buttons.
 * **🌙 Night-mystery mode**: a gentle, gripping whodunit (clues, a red herring, a twist) with the magic words woven into the plot. Strict safety rules in the prompt: no violence, horror or death, cozy resolution. Pages switch to a dark "midnight paper" theme
 * **📖 Novel style** (no illustrations): one continuous text flowing across the pages like a real book, re-flowing to fit any screen. Tap a highlighted magic word for its tone and nuance, or a dotted-underline word for a definition (with a translation in the learner's language)
 * **Levels A1–C2 and three lengths** (6 / 8 / 10 pages, up to ~200 words a page). C1/C2 produce novel-style prose for advanced readers
+* The book opens to a landing spread: a New story button with your previous stories listed beside it (under it on phones). A 📚 button top right always takes you back to them
 * Opening the book is one continuous camera move (closed book, cover peels open, both pages in view, glide in to the first page). The setup screen is a two-page spread with a seam; on phones you slide between its two pages by swiping or with the ‹ › buttons
 * Pages turn like real paper: the sheet bends as a curl, its text stays visible on both sides (ghosted through on phones), and you can drag it with a finger or mouse so the point you grab follows you. Flick, arrow keys or the ‹ › buttons also work, with moving light, a cast shadow and page-edge stacks
 * Two-page spread on tablets/desktops, single page on phones (rotating keeps your place)
