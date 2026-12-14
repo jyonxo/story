@@ -1,5 +1,5 @@
 import { Sky } from './stars.js';
-import { Music } from './audio.js';
+import { Music, STYLES as MSTYLES } from './audio.js';
 import { Book, computeLayout } from './book.js';
 import { openCover } from './cover.js';
 import { tokenize, paginate, pageHtml } from './novel.js';
@@ -477,6 +477,19 @@ $('#btn-home').onclick = () => { if (cur === 'setup' || cur === 'loading') retur
 const syncMusicBtn = () => { $('#btn-music').setAttribute('aria-pressed', music.on); $('#btn-music').classList.toggle('off', !music.on); };
 $('#btn-music').onclick = async () => { if (!music.ready) await music.start(); music.setOn(!music.on); prefs.mute = !music.on; savePrefs(); syncMusicBtn(); };
 if (prefs.mute) { music.on = false; syncMusicBtn(); }
+music.setStyle(prefs.mstyle || 'musicbox');
+const msBox = $('#mstyles');
+const renderStyles = () => {
+  msBox.innerHTML = '<h4>Choose the music</h4>' + Object.entries(MSTYLES).map(([k, v]) => `<button role="menuitemradio" data-k="${k}" aria-checked="${music.style === k}">${v.name}<small>${v.desc}</small></button>`).join('');
+};
+$('#btn-style').onclick = (e) => { e.stopPropagation(); renderStyles(); msBox.classList.toggle('hidden'); };
+msBox.onclick = async (e) => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  if (!music.ready) await music.start();
+  if (!music.on) { music.setOn(true); prefs.mute = false; syncMusicBtn(); }
+  music.setStyle(b.dataset.k); music.preview(); prefs.mstyle = b.dataset.k; savePrefs(); renderStyles();
+};
+document.addEventListener('pointerdown', (e) => { if (!msBox.classList.contains('hidden') && !e.target.closest('#mstyles, #btn-style')) msBox.classList.add('hidden'); });
 let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 // a little fairy dust on every button press
 addEventListener('pointerdown', (e) => { if (e.target.closest('button,.card,.chip')) sky.burst(e.clientX, e.clientY, 8); });

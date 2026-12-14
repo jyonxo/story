@@ -316,3 +316,10 @@ body.night .pop .pw { color: #ffe08a; } body.night .pop .nat { color: #cbb9ff; b
   .home .ob-left { justify-content: flex-start; padding-bottom: 8px; }
   .home .ob-right { padding-top: 8px; padding-bottom: 28px; }
 }
+
+/* ---------- music style chooser ---------- */
+.mstyles { position: fixed; top: calc(58px + var(--safe-t)); right: 10px; width: min(300px, calc(100vw - 20px)); z-index: 60; padding: 10px; border-radius: 16px; background: #1b1048f2; border: 1px solid #f1cb7466; box-shadow: 0 12px 30px #0008; backdrop-filter: blur(8px); }
+.mstyles h4 { margin: 2px 6px 8px; font: 700 .8rem var(--ui); letter-spacing: .08em; text-transform: uppercase; color: #f1cb74; }
+.mstyles button { display: block; width: 100%; text-align: left; padding: 9px 12px; margin: 4px 0; border-radius: 12px; background: #ffffff14; border: 1px solid transparent; color: #fff; font: 600 .95rem var(--ui); }
+.mstyles button small { display: block; font-weight: 400; opacity: .7; margin-top: 1px; }
+.mstyles button[aria-checked="true"] { border-color: var(--gold); background: #f1cb7426; }

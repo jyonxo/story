@@ -2,6 +2,7 @@
 // The mood follows the story page. Starts only after a user tap (browser rule).
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const rnd = (a, b) => a + Math.random() * (b - a);
+const clampI = (v, a, b) => Math.max(a, Math.min(b, v));
 const pickOf = (a) => a[(Math.random() * a.length) | 0];
 
 // chord = semitone offsets from the root; scale = melody notes
@@ -13,8 +14,17 @@ const MOODS = {
   sleepy:    { root: 55, bpm: 46, scale: [0, 2, 4, 7, 9], prog: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], mel: 0.3, harp: 0.6, pad: 1 },
 };
 
+// selectable sound styles. Every melody note is drawn from the current chord's own pentatonic, so nothing can clash.
+export const STYLES = {
+  musicbox: { name: 'Music box', desc: 'Tinkling melody over soft harp', mel: 1, harp: 0.6, pad: 0.35, padWave: 'sine', partials: [[1, 1], [2, 0.28], [3, 0.1], [4, 0.05]], tempo: 1, spark: 0.2 },
+  harp:     { name: 'Gentle harp', desc: 'Warm rolling harp, quiet bells', mel: 0.35, harp: 1.3, pad: 0.6, padWave: 'triangle', partials: [[1, 1], [2, 0.3], [3, 0.08]], tempo: 0.95, spark: 0.15 },
+  dream:    { name: 'Dreamy strings', desc: 'Slow, glowing strings and twinkles', mel: 0.4, harp: 0.35, pad: 1.4, padWave: 'triangle', partials: [[1, 1], [2, 0.2], [4, 0.05]], tempo: 0.8, spark: 0.5 },
+  celesta:  { name: 'Celesta lullaby', desc: 'Sparse, sleepy and very soft', mel: 0.65, harp: 0.25, pad: 0.7, padWave: 'sine', partials: [[1, 1], [2, 0.4], [4, 0.12]], tempo: 0.75, spark: 0.3 },
+  classic:  { name: 'Original (fixed)', desc: 'The first sound, with the wrong notes removed', mel: 1, harp: 1, pad: 1, padWave: 'sawtooth', partials: [[1, 1], [2, 0.32], [4, 0.12]], tempo: 1, spark: 0.25 },
+};
+
 export class Music {
-  constructor() { this.ctx = null; this.on = true; this.mood = 'wonder'; this.bar = 0; this.next = 0; this.timer = null; this.voices = 0; this.motif = []; }
+  constructor() { this.ctx = null; this.on = true; this.mood = 'wonder'; this.bar = 0; this.next = 0; this.timer = null; this.voices = 0; this.motif = []; this.style = 'musicbox'; }
   get ready() { return !!this.ctx; }
 
   async start() {
@@ -44,6 +54,10 @@ export class Music {
     if (on) this.ctx.resume();
   }
   setMood(m) { if (MOODS[m]) this.mood = m; }
+  setStyle(k) { if (STYLES[k]) { this.style = k; this.motif = []; } }
+  preview() {            // restart the sequencer now so a newly chosen style is heard straight away
+    if (!this.ctx) return; this.bar = 0; this.next = this.ctx.currentTime + 0.1;
+  }
 
   impulse(sec, decay) {
     const c = this.ctx, n = c.sampleRate * sec, b = c.createBuffer(2, n, c.sampleRate);
@@ -56,7 +70,7 @@ export class Music {
   bell(m, t, v = 0.2, len = 1.8) {          // music-box / celesta
     const c = this.ctx, f = mtof(m), g = c.createGain();
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t + len);
-    [[1, 1], [2, 0.32], [4.01, 0.12], [5.4, 0.05]].forEach(([k, a], i) => {
+    STYLES[this.style].partials.forEach(([k, a], i) => {
       const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.value = f * k; og.gain.value = a;
       if (i > 1) og.gain.setValueAtTime(a, t), og.gain.exponentialRampToValueAtTime(0.0005, t + len * 0.25);
       o.connect(og); og.connect(g); o.start(t); o.stop(t + len + 0.1);
@@ -72,31 +86,38 @@ export class Music {
     o.start(t); o2.start(t); o.stop(t + 2); o2.stop(t + 2);
   }
   pad(notes, t, len, v = 0.05) {            // warm strings
-    const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.4;
+    const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = STYLES[this.style].padWave === 'sawtooth' ? 900 : 1500; lp.Q.value = 0.4;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + len * 0.45); g.gain.linearRampToValueAtTime(0.0001, t + len * 1.35);
     lp.connect(g); g.connect(this.dry); g.connect(this.send);
-    for (const m of notes) for (const det of [-6, 6]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len * 1.4); }
+    for (const m of notes) for (const det of [-6, 6]) { const o = c.createOscillator(); o.type = STYLES[this.style].padWave; o.frequency.value = mtof(m); o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len * 1.4); }
   }
 
   // ----- sequencer: 3/4 waltz, one chord per bar
   tick() {
     const c = this.ctx; if (!c || c.state !== 'running') return;
-    while (this.next < c.currentTime + 0.5) { this.playBar(this.next); const M = MOODS[this.mood]; this.next += (60 / M.bpm) * 3; this.bar++; }
+    while (this.next < c.currentTime + 0.5) { this.playBar(this.next); const M = MOODS[this.mood]; this.next += (60 / (M.bpm * STYLES[this.style].tempo)) * 3; this.bar++; }
   }
   playBar(t) {
-    const M = MOODS[this.mood], beat = 60 / M.bpm, ch = M.prog[this.bar % M.prog.length];
+    const M = MOODS[this.mood], S = STYLES[this.style], beat = 60 / (M.bpm * S.tempo), ch = M.prog[this.bar % M.prog.length];
     const notes = ch.map((o) => M.root - 12 + o);
-    this.pad(notes.concat(M.root - 24 + ch[0]), t, beat * 3, 0.045 * M.pad);
+    this.pad(notes.concat(M.root - 24 + ch[0]), t, beat * 3, 0.045 * M.pad * S.pad);
     // harp arpeggio: root-low, then up through the chord
     const arp = [ch[0] - 12, ch[1], ch[2], ch[0] + 12, ch[2], ch[1]];
-    arp.forEach((o, i) => { if (Math.random() < 0.9 * M.harp || i === 0) this.harp(M.root + o, t + (i * beat) / 2, i === 0 ? 0.16 : 0.1); });
-    // music-box melody built on a remembered motif so it feels like a tune
-    if (Math.random() < M.mel) {
-      if (this.motif.length < 3 || Math.random() < 0.3) this.motif = Array.from({ length: 3 }, () => pickOf(M.scale) + pickOf([12, 12, 24]));
+    arp.forEach((o, i) => { if (Math.random() < 0.9 * M.harp * Math.min(1, S.harp) || i === 0) this.harp(M.root + o, t + (i * beat) / 2, (i === 0 ? 0.16 : 0.1) * Math.min(1.3, 0.5 + S.harp * 0.5)); });
+    // melody: only the chord's own pentatonic (chord tones + 2nd/6th), so it always agrees with the harmony
+    const minor = ch[1] - ch[0] === 3, pent = minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9];
+    const pool = pent.map((n) => ch[0] + n).concat(pent.map((n) => ch[0] + n + 12));
+    if (Math.random() < M.mel * S.mel) {
+      if (this.motif.length < 3 || Math.random() < 0.3) this.motif = [0, 1, 2].map(() => Math.random());
       const rhythm = pickOf([[0, 1, 2], [0, 1.5, 2], [0.5, 1, 2.5], [0, 2]]);
-      rhythm.forEach((b, i) => this.bell(M.root + this.motif[i % this.motif.length], t + b * beat, 0.11 + Math.random() * 0.06, 2.4));
+      let prev = -1;
+      rhythm.forEach((b, i) => {
+        // anchor the first note of each bar on a chord tone; later ones may be any pentatonic tone, stepping near the last
+        let idx = i === 0 ? pickOf([0, 2, 3, 5, 7]) : clampI(prev + pickOf([-2, -1, 1, 2]), 0, pool.length - 1);
+        prev = idx; this.bell(M.root + pool[idx], t + b * beat, 0.11 + Math.random() * 0.06, 2.4);
+      });
     }
-    if (Math.random() < 0.25) this.bell(M.root + 24 + pickOf(M.scale), t + rnd(0.5, 2.5) * beat, 0.05, 3);   // distant sparkle
+    if (Math.random() < S.spark) this.bell(M.root + 24 + ch[0] + pickOf(pent), t + rnd(0.5, 2.5) * beat, 0.05, 3);   // distant sparkle, in key with the chord
   }
 
   // ----- sound effects
@@ -108,7 +129,7 @@ export class Music {
     s.connect(bp); bp.connect(g); g.connect(this.dry); s.start(t, rnd(0, 0.5), 0.6);
     this.chimeRun(t + 0.18, 3);
   }
-  chimeRun(t, n = 4) { const M = MOODS[this.mood]; for (let i = 0; i < n; i++) this.bell(M.root + 24 + M.scale[(i * 2 + 1) % M.scale.length] + (i > 2 ? 12 : 0), t + i * 0.07, 0.09, 1.6); }
+  chimeRun(t, n = 4) { const M = MOODS[this.mood]; for (let i = 0; i < n; i++) this.bell(M.root + 24 + [0, 2, 4, 7, 9][(i * 2 + 1) % 5] + (i > 2 ? 12 : 0), t + i * 0.07, 0.09, 1.6); }
   tap() { if (!this.ctx || !this.on) return; this.chimeRun(this.ctx.currentTime, 2); }
   good() { if (!this.ctx || !this.on) return; const t = this.ctx.currentTime, M = MOODS.wonder; [0, 4, 7, 12].forEach((o, i) => this.bell(M.root + 24 + o, t + i * 0.09, 0.13, 1.8)); }
   oops() { if (!this.ctx || !this.on) return; const t = this.ctx.currentTime; this.bell(this.mood === 'wonder' ? 67 : 64, t, 0.1, 1.2); this.bell(62, t + 0.12, 0.09, 1.4); }
