@@ -14,13 +14,17 @@ const MOODS = {
   sleepy:    { root: 55, bpm: 46, scale: [0, 2, 4, 7, 9], prog: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], mel: 0.3, harp: 0.6, pad: 1 },
 };
 
-// selectable sound styles. Every melody note is drawn from the current chord's own pentatonic, so nothing can clash.
+// Selectable pieces. Each one is a genuinely different tune: its own key, mode, meter, tempo, chords, instruments and rhythm.
+// Every melody note is drawn from the pentatonic of the chord sounding at that moment, so nothing clashes.
+const TRIAD = { M: [0, 4, 7], m: [0, 3, 7] }, PENT = { M: [0, 2, 4, 7, 9], m: [0, 3, 5, 7, 10] };
+const CT = { M: [0, 2, 3, 5], m: [0, 1, 3, 5] };         // indexes of chord tones inside the melody pool
+const MOODT = { wonder: 1, tender: 0.93, adventure: 1.08, mystery: 0.95, sleepy: 0.82 };
 export const STYLES = {
-  musicbox: { name: 'Music box', desc: 'Tinkling melody over soft harp', mel: 1, harp: 0.6, pad: 0.35, padWave: 'sine', partials: [[1, 1], [2, 0.28], [3, 0.1], [4, 0.05]], tempo: 1, spark: 0.2 },
-  harp:     { name: 'Gentle harp', desc: 'Warm rolling harp, quiet bells', mel: 0.35, harp: 1.3, pad: 0.6, padWave: 'triangle', partials: [[1, 1], [2, 0.3], [3, 0.08]], tempo: 0.95, spark: 0.15 },
-  dream:    { name: 'Dreamy strings', desc: 'Slow, glowing strings and twinkles', mel: 0.4, harp: 0.35, pad: 1.4, padWave: 'triangle', partials: [[1, 1], [2, 0.2], [4, 0.05]], tempo: 0.8, spark: 0.5 },
-  celesta:  { name: 'Celesta lullaby', desc: 'Sparse, sleepy and very soft', mel: 0.65, harp: 0.25, pad: 0.7, padWave: 'sine', partials: [[1, 1], [2, 0.4], [4, 0.12]], tempo: 0.75, spark: 0.3 },
-  classic:  { name: 'Original (fixed)', desc: 'The first sound, with the wrong notes removed', mel: 1, harp: 1, pad: 1, padWave: 'sawtooth', partials: [[1, 1], [2, 0.32], [4, 0.12]], tempo: 1, spark: 0.25 },
+  musicbox: { name: 'Music box waltz', desc: '3/4 · tinkling bells over rolling harp', kind: 'musicbox', root: 62, steps: 6, step: 0.43, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], melUp: 12, rhy: [[0, 2, 4], [0, 3, 4], [1, 2, 4], [0, 4]], mel: 0.9, padWave: 'sine', partials: [[1, 1], [2, 0.28], [3, 0.1], [4, 0.05]] },
+  folk:     { name: 'Folk lullaby', desc: '6/8 · plucked guitar with a soft flute tune', kind: 'folk', root: 55, steps: 6, step: 0.3, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M'], [0, 'M'], [5, 'M'], [7, 'M'], [0, 'M']], melUp: 12, rhy: [[0, 1.5, 3, 4], [0, 3, 4.5], [0, 2, 3, 5], [1.5, 3, 4]], mel: 1, padWave: 'triangle', partials: [[1, 1], [2, 0.3]] },
+  march:    { name: 'Adventure trail', desc: '4/4 · bouncy pizzicato, woodblock and flute', kind: 'march', root: 60, steps: 8, step: 0.25, prog: [[0, 'M'], [0, 'M'], [5, 'M'], [7, 'M'], [0, 'M'], [9, 'm'], [5, 'M'], [7, 'M']], melUp: 12, rhy: [[0, 2, 3, 4, 6], [0, 1, 2, 4, 5], [0, 3, 4, 6, 7], [0, 2, 4, 6]], mel: 1, padWave: 'triangle', partials: [[1, 1], [2, 0.3], [3, 0.08]] },
+  ambient:  { name: 'Floating dream', desc: 'No beat · slow glowing chords and drifting bells', kind: 'ambient', root: 60, steps: 1, step: 9, prog: [[0, 'M'], [2, 'M'], [7, 'M'], [9, 'm']], melUp: 12, rhy: [[0]], mel: 0.5, padWave: 'sine', partials: [[1, 1], [2, 0.2], [4, 0.04]] },
+  mystery:  { name: 'Moonlit mystery', desc: 'Minor key · hushed celesta pattern over a deep drone', kind: 'mystery', root: 57, steps: 8, step: 0.46, prog: [[0, 'm'], [5, 'm'], [8, 'M'], [7, 'M']], melUp: 12, rhy: [[0]], mel: 0, padWave: 'triangle', partials: [[1, 1], [2, 0.4], [4, 0.12]] },
 };
 
 export class Music {
@@ -54,7 +58,7 @@ export class Music {
     if (on) this.ctx.resume();
   }
   setMood(m) { if (MOODS[m]) this.mood = m; }
-  setStyle(k) { if (STYLES[k]) { this.style = k; this.motif = []; } }
+  setStyle(k) { if (STYLES[k]) { this.style = k; this.phrase = null; this.seed = []; this.bar = 0; } }
   preview() {            // restart the sequencer now so a newly chosen style is heard straight away
     if (!this.ctx) return; this.bar = 0; this.next = this.ctx.currentTime + 0.1;
   }
@@ -92,32 +96,99 @@ export class Music {
     for (const m of notes) for (const det of [-6, 6]) { const o = c.createOscillator(); o.type = STYLES[this.style].padWave; o.frequency.value = mtof(m); o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len * 1.4); }
   }
 
-  // ----- sequencer: 3/4 waltz, one chord per bar
+  flute(m, t, len = 1, v = 0.1) {
+    const c = this.ctx, f = mtof(m), g = c.createGain(), o = c.createOscillator(), o2 = c.createOscillator(), g2 = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+    o.type = 'sine'; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f * 2; g2.gain.value = 0.1;
+    lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.005, t + Math.min(0.5, len)); lfo.connect(lg); lg.connect(o.frequency);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.08); g.gain.setValueAtTime(v * 0.9, t + Math.max(0.1, len - 0.15)); g.gain.exponentialRampToValueAtTime(0.0005, t + len + 0.25);
+    o.connect(g); o2.connect(g2); g2.connect(g);
+    const n = c.createBufferSource(), bp = c.createBiquadFilter(), ng = c.createGain(); n.buffer = this.noise; bp.type = 'bandpass'; bp.frequency.value = Math.min(6000, f * 3); bp.Q.value = 2; ng.gain.value = 0.18; n.connect(bp); bp.connect(ng); ng.connect(g);
+    g.connect(this.dry); g.connect(this.send);
+    [o, o2, lfo].forEach((x) => { x.start(t); x.stop(t + len + 0.35); }); n.start(t, 0, len + 0.3);
+  }
+  pluck(m, t, v = 0.12, len = 0.8, bright = 2600) {   // guitar / pizzicato
+    const c = this.ctx, f = mtof(m), o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f * 2;
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(bright, t); lp.frequency.exponentialRampToValueAtTime(350, t + len * 0.7);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.dry); g.connect(this.send);
+    o.start(t); o2.start(t); o.stop(t + len + 0.1); o2.stop(t + len + 0.1);
+  }
+  tone(m, t, len, v = 0.08) {               // deep sustained sine (drone / bass)
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = mtof(m);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(1.5, len * 0.3)); g.gain.linearRampToValueAtTime(0.0001, t + len * 1.2);
+    o.connect(g); g.connect(this.dry); o.start(t); o.stop(t + len * 1.25);
+  }
+  shaker(t, v = 0.03) {
+    const c = this.ctx, s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; hp.type = 'highpass'; hp.frequency.value = 6500;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.09);
+    s.connect(hp); hp.connect(g); g.connect(this.dry); s.start(t, rnd(0, 0.5), 0.12);
+  }
+  wood(t, v = 0.07) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1050, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.05);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.09);
+    o.connect(g); g.connect(this.dry); g.connect(this.send); o.start(t); o.stop(t + 0.12);
+  }
+
+  // ----- sequencer: each style plays its own pattern over its own chord loop
   tick() {
     const c = this.ctx; if (!c || c.state !== 'running') return;
-    while (this.next < c.currentTime + 0.5) { this.playBar(this.next); const M = MOODS[this.mood]; this.next += (60 / (M.bpm * STYLES[this.style].tempo)) * 3; this.bar++; }
+    while (this.next < c.currentTime + 0.5) { const S = STYLES[this.style]; this.playBar(this.next); this.next += (S.steps * S.step) / (MOODT[this.mood] || 1); this.bar++; }
+  }
+  makePhrase(S) {
+    const bars = [0, 1, 2, 3].map((k) => {
+      const rhythm = pickOf(S.rhy); let prev = 0;
+      return rhythm.map((st, j) => {
+        const nxt = rhythm[j + 1] ?? S.steps;
+        return { st, l: nxt - st, tone: j === 0 || (k === 3 && j === rhythm.length - 1), step: pickOf([-2, -1, 1, 2]) };
+      });
+    });
+    return bars;
+  }
+  // phrase = list of bars, each a list of {st, l, tone, step}; indices are resolved against the sounding chord every time
+  melody(t, st, ch, S, play) {
+    if (!this.phrase || this.bar % 8 === 0) this.phrase = this.makePhrase(S);
+    const pos = this.bar % 8, src = this.phrase[pos % 4]; if (!src || Math.random() > S.mel + 0.12) return;
+    const pool = PENT[ch.q].concat(PENT[ch.q].slice(0, 2).map((n) => n + 12)); let prev = pickOf(CT[ch.q]);
+    this.seed = this.seed || [];
+    src.forEach((n, j) => {
+      const key = (pos % 4) * 8 + j; if (pos < 4 || this.seed[key] === undefined) this.seed[key] = n.tone ? pickOf(CT[ch.q]) : clampI(prev + n.step, 0, pool.length - 1);
+      let i = this.seed[key]; if (pos === 7 && j === src.length - 1) i = 0;     // the second statement ends by coming home
+      i = clampI(i, 0, pool.length - 1); prev = i;
+      play(ch.r + S.melUp + pool[i], t + n.st * st, n.l * st);
+    });
   }
   playBar(t) {
-    const M = MOODS[this.mood], S = STYLES[this.style], beat = 60 / (M.bpm * S.tempo), ch = M.prog[this.bar % M.prog.length];
-    const notes = ch.map((o) => M.root - 12 + o);
-    this.pad(notes.concat(M.root - 24 + ch[0]), t, beat * 3, 0.045 * M.pad * S.pad);
-    // harp arpeggio: root-low, then up through the chord
-    const arp = [ch[0] - 12, ch[1], ch[2], ch[0] + 12, ch[2], ch[1]];
-    arp.forEach((o, i) => { if (Math.random() < 0.9 * M.harp * Math.min(1, S.harp) || i === 0) this.harp(M.root + o, t + (i * beat) / 2, (i === 0 ? 0.16 : 0.1) * Math.min(1.3, 0.5 + S.harp * 0.5)); });
-    // melody: only the chord's own pentatonic (chord tones + 2nd/6th), so it always agrees with the harmony
-    const minor = ch[1] - ch[0] === 3, pent = minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9];
-    const pool = pent.map((n) => ch[0] + n).concat(pent.map((n) => ch[0] + n + 12));
-    if (Math.random() < M.mel * S.mel) {
-      if (this.motif.length < 3 || Math.random() < 0.3) this.motif = [0, 1, 2].map(() => Math.random());
-      const rhythm = pickOf([[0, 1, 2], [0, 1.5, 2], [0.5, 1, 2.5], [0, 2]]);
-      let prev = -1;
-      rhythm.forEach((b, i) => {
-        // anchor the first note of each bar on a chord tone; later ones may be any pentatonic tone, stepping near the last
-        let idx = i === 0 ? pickOf([0, 2, 3, 5, 7]) : clampI(prev + pickOf([-2, -1, 1, 2]), 0, pool.length - 1);
-        prev = idx; this.bell(M.root + pool[idx], t + b * beat, 0.11 + Math.random() * 0.06, 2.4);
-      });
+    const S = STYLES[this.style], st = S.step / (MOODT[this.mood] || 1), ci = S.prog[this.bar % S.prog.length];
+    const ch = { r: S.root + ((ci[0] + 5) % 12) - 5, q: ci[1] }, T = TRIAD[ch.q], pent = PENT[ch.q];
+    const R = ch.r, bar = S.steps * st;
+    if (S.kind === 'musicbox') {
+      this.pad(T.map((o) => R - 12 + o).concat(R - 24), t, bar, 0.03);
+      [-12, T[1], T[2], 12, T[2], T[1]].forEach((o, i) => this.harp(R + o, t + i * st, i === 0 ? 0.15 : 0.09));
+      this.melody(t, st, ch, S, (m, tt) => this.bell(m, tt, 0.11 + Math.random() * 0.05, 2.4));
+      if (Math.random() < 0.2) this.bell(R + 24 + pickOf(pent), t + rnd(1, 5) * st, 0.045, 3);
+    } else if (S.kind === 'folk') {
+      this.pluck(R - 12, t, 0.17, 1.2, 1800); this.pluck(R - 12 + T[2], t + 3 * st, 0.12, 1, 1800);
+      [1, 2, 4, 5].forEach((k, i) => this.pluck(R + T[[1, 2, 1, 2][i] % 3] - (i > 1 ? 0 : 0), t + k * st, 0.085, 0.9, 2400));
+      if (this.bar % 4 === 0) this.pad(T.map((o) => R - 12 + o), t, bar * 4, 0.018);
+      this.melody(t, st, ch, S, (m, tt, len) => this.flute(m, tt, Math.max(0.35, len * 0.95), 0.1));
+    } else if (S.kind === 'march') {
+      [0, 2, 4, 6].forEach((k, i) => this.pluck(R - 12 + (i % 2 ? T[2] : 0), t + k * st, 0.17, 0.3, 1500));
+      [1, 3, 5, 7].forEach((k, i) => this.pluck(R + [T[1], T[2], 12, T[2]][i], t + k * st, 0.08, 0.35, 3000));
+      [2, 6].forEach((k) => this.wood(t + k * st, 0.06)); for (let k = 0; k < 8; k++) this.shaker(t + k * st, k % 2 ? 0.028 : 0.018);
+      this.melody(t, st, ch, S, (m, tt, len) => this.flute(m, tt, Math.max(0.2, len * 0.8), 0.105));
+    } else if (S.kind === 'ambient') {
+      this.pad(T.map((o) => R - 12 + o).concat(R - 24), t, bar, 0.05); this.pad(T.map((o) => R + o), t + bar * 0.1, bar, 0.022);
+      this.tone(R - 24, t, bar, 0.07);
+      const n = pickOf([2, 3, 3, 4]); for (let i = 0; i < n; i++) this.bell(R + 12 + pickOf(pent) + pickOf([0, 12, 12]), t + rnd(0.5, 8) , 0.06, 4.5);
+      if (Math.random() < 0.45) this.flute(R + 12 + pickOf(pent), t + rnd(1, 5), 4, 0.05);
+    } else if (S.kind === 'mystery') {
+      this.tone(R - 24, t, bar, 0.09); this.tone(R - 24 + T[2], t + 4 * st, bar / 2, 0.04);
+      this.pad(T.map((o) => R - 24 + o), t, bar, 0.04);
+      const pat = [0, 1, 2, 3, 2, 1, 2, 1], tn = T.concat(12);
+      pat.forEach((p, i) => this.bell(R + 12 + tn[p], t + i * st, i === 0 ? 0.095 : 0.055, 2.2));
+      if (Math.random() < 0.35) this.flute(R + pickOf(pent), t + rnd(2, 6) * st, 3, 0.04);
     }
-    if (Math.random() < S.spark) this.bell(M.root + 24 + ch[0] + pickOf(pent), t + rnd(0.5, 2.5) * beat, 0.05, 3);   // distant sparkle, in key with the chord
   }
 
   // ----- sound effects
