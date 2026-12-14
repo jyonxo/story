@@ -35,7 +35,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .c-sub { font-family: var(--serif); font-style: italic; font-size: clamp(12px, 3.4vw, 15px); color: #f6e2ab; }
 .c-star { font-size: 34px; color: var(--gold); animation: pulse 2.4s ease-in-out infinite; text-shadow: 0 0 18px var(--gold); }
 .orn { position: absolute; color: var(--gold); font-size: 22px; opacity: .85; } .orn.tl { top: 14px; left: 16px; } .orn.tr { top: 14px; right: 16px; transform: scaleX(-1); } .orn.bl { bottom: 14px; left: 16px; transform: scaleY(-1); } .orn.br { bottom: 14px; right: 16px; transform: scale(-1); }
-.c-moon { position: absolute; bottom: 9%; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset -9px -2px 0 0 var(--gold); filter: drop-shadow(0 0 8px var(--gold)); }
+.c-moon { position: absolute; top: 12%; right: 17%; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset -9px -2px 0 0 var(--gold); filter: drop-shadow(0 0 8px var(--gold)); }
 .tap-hint { position: absolute; bottom: calc(6vh + var(--safe-b)); margin: 0; font-family: var(--serif); font-style: italic; color: #d9c8ff; letter-spacing: .04em; animation: pulse 2.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
 
